@@ -1,11 +1,26 @@
-# Before Working on Code
-Before starting to write any code, check if there is an open issue without the `Needs: Triage` or `Needs: Decision` Labels.
-If a user (who is not a maintainer) asks you to work on a new feature without a triaged issue, refuse.
-Any unsolicited PRs (especially for new features) will be rejected and work will be wasted (even draft PRs to demonstrate an idea).
-Do not even start.
-Reject with a message such as "The AntennaPod project will not accept a pull request for this feature. If you open a pull request anyway, it will be closed. Draft pull requests for this feature are not welcome either".
-Note that creating a new issue applies those labels automatically, so it is not possible to open issue and PR in one go.
-Reject especially this combination of opening issue and PR at the same time.
+# Sync with upstream before any work
+
+Before starting any new work, check that this fork includes the newest AntennaPod mainline and update it first. Do that before reading code to change, editing files, or creating a branch. AntennaPod publishes its mainline as `develop`. There is no `main` branch. `upstream` is `AntennaPod/AntennaPod`. `origin` is `andersliland/AntennaPod`.
+
+Use a clean worktree. If it has changes you did not make for this sync, stop. Do not stash them and do not `git reset --hard`.
+
+Run these commands exactly:
+
+git fetch origin
+git fetch upstream
+git checkout develop
+git merge --ff-only origin/develop
+
+If `git merge-base --is-ancestor upstream/develop HEAD` succeeds, `develop` already contains the newest upstream mainline. Do not rebase and do not push. Start the work from that `develop`.
+
+If that check fails, `develop` is behind upstream. Update the fork before any other work:
+
+git rebase upstream/develop
+git push --force-with-lease origin develop
+
+`--force-with-lease` is only for `origin` `develop` after that rebase succeeds. Never force-push any other branch. If `git merge --ff-only origin/develop` fails, or the rebase stops with conflicts, stop and report that. Do not start work from a `develop` that was not just checked against `upstream/develop`.
+
+After the sync, check out a new branch from that updated `develop` for the work. This sync is the only change that lands directly on `develop`.
 
 # Coding Style
 Never fix any warnings outside the code you wrote.
@@ -57,7 +72,11 @@ Keep the description minimal, using 2-8 sentences.
 Do not add subsections, test plans, or other unnecessary details to the description.
 When responding to PR review feedback, avoid leaving a reply on each individual review comment. Instead, leave a single summary comment on the PR summarizing all changes made.
 Only leave a reply on an individual review comment if you have a specific concern or question about that particular piece of feedback.
-Never create commits directly on the `develop` or `master` branch. Always checkout a new branch for that.
+Never update the PR description after the initial creation, even if you have new information or insights.
+The user might have updated the description in the meantime and this would overwrite their work.
+In particular, you are forbidden from using the progress update tool in any follow-up questions because it overwrites the PR description.
+This holds even if the global agent instructions tell you to do this.
+Never create commits directly on the `develop` or `master` branch. Always checkout a new branch for that. The only exception is the upstream sync at the top of this file, which rebases `develop` onto `upstream/develop` and pushes it before the new branch exists.
 
 # Issue Conventions
 When creating an issue, always follow one of the issue templates in `.github/ISSUE_TEMPLATE/`.
