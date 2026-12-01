@@ -203,6 +203,16 @@ public class FeedUpdateWorker extends Worker {
     }
 
     Feed refreshFeed(Feed feed, boolean force) throws Exception {
+        return refreshFeed(feed, force, true);
+    }
+
+    private static boolean isProxyHostUnreachable(@Nullable DownloadError reason) {
+        return reason == DownloadError.ERROR_UNKNOWN_HOST
+                || reason == DownloadError.ERROR_CERTIFICATE
+                || reason == DownloadError.ERROR_NOT_FOUND;
+    }
+
+    Feed refreshFeed(Feed feed, boolean force, boolean allowOriginalFallback) throws Exception {
         boolean nextPage = getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_NEXT_PAGE, false)
                 && feed.getNextPageLink() != null;
         if (nextPage) {
@@ -228,8 +238,12 @@ public class FeedUpdateWorker extends Worker {
             }
             DBWriter.setFeedLastUpdateFailed(request.getFeedfileId(), true);
             DBWriter.addDownloadStatus(downloader.getResult());
-            // FORK: admark
-            AdmarkIntegration.onFeedRefreshFailed(feed);
+            // FORK: admark — if the proxied host is gone, revert and retry the original once
+            boolean reverted = AdmarkIntegration.onFeedRefreshFailed(
+                    feed, isProxyHostUnreachable(downloader.getResult().getReason()));
+            if (allowOriginalFallback && reverted) {
+                return refreshFeed(feed, true, false);
+            }
             return null;
         }
 
@@ -238,6 +252,10 @@ public class FeedUpdateWorker extends Worker {
         if (!parserTask.isSuccessful()) {
             DBWriter.setFeedLastUpdateFailed(request.getFeedfileId(), true);
             DBWriter.addDownloadStatus(parserTask.getDownloadStatus());
+            boolean reverted = AdmarkIntegration.onFeedRefreshFailed(feed, false);
+            if (allowOriginalFallback && reverted) {
+                return refreshFeed(feed, true, false);
+            }
             return null;
         }
         feedHandlerResult.feed.setLastRefreshAttempt(System.currentTimeMillis());

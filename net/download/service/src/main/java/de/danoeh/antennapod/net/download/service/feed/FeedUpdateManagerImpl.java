@@ -34,9 +34,6 @@ public class FeedUpdateManagerImpl extends FeedUpdateManager {
     public static final String EXTRA_EVEN_ON_MOBILE = "even_on_mobile";
     public static final String EXTRA_MANUAL = "manual";
     private static final String TAG = "AutoUpdateManager";
-    private static long lastManualRefreshTime = 0;
-    private static long lastManualRefreshFeedId = -1;
-    private static final long REFRESH_COOLDOWN_MS = 20_000;
 
     /**
      * Start / restart periodic auto feed refresh
@@ -67,8 +64,6 @@ public class FeedUpdateManagerImpl extends FeedUpdateManager {
     }
 
     public void runOnce(Context context, Feed feed, boolean nextPage) {
-        lastManualRefreshTime = System.currentTimeMillis();
-        lastManualRefreshFeedId = feed != null ? feed.getId() : -1;
         OneTimeWorkRequest.Builder workRequest = new OneTimeWorkRequest.Builder(FeedUpdateWorker.class)
                 .setInitialDelay(0L, TimeUnit.MILLISECONDS)
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -94,13 +89,9 @@ public class FeedUpdateManagerImpl extends FeedUpdateManager {
     }
 
     public void runOnceOrAsk(@NonNull Context context, @Nullable Feed feed) {
-        long feedId = feed != null ? feed.getId() : -1;
-        if (System.currentTimeMillis() - lastManualRefreshTime < REFRESH_COOLDOWN_MS
-                && lastManualRefreshFeedId == feedId) {
-            EventBus.getDefault().post(new MessageEvent(context.getString(R.string.please_wait_before_refreshing)));
-            EventBus.getDefault().postSticky(new FeedUpdateRunningEvent(false));
-            return;
-        }
+        // No cooldown: a manual pull-to-refresh or refresh action should always
+        // run immediately. enqueueUniqueWork(..., ExistingWorkPolicy.REPLACE)
+        // below replaces any in-flight manual refresh instead of stacking a loop.
         Log.d(TAG, "Run auto update immediately in background.");
         if (feed != null && feed.isLocalFeed()) {
             runOnce(context, feed);

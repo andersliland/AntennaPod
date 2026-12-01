@@ -70,6 +70,10 @@ public final class AdmarkIntegration {
         AdmarkService.getInstance().onFeedRefreshFailed(feed);
     }
 
+    public static boolean onFeedRefreshFailed(@Nullable Feed feed, boolean hostUnreachable) {
+        return AdmarkService.getInstance().onFeedRefreshFailed(feed, hostUnreachable);
+    }
+
     public static void onFeedRefreshed(@Nullable Feed feed) {
         AdmarkService.getInstance().onFeedRefreshed(feed);
     }

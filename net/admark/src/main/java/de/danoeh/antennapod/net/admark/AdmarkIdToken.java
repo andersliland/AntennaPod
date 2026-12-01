@@ -14,7 +14,7 @@ import java.util.Map;
  * authorization server; locally we only decode it to show which account is
  * signed in. Trusted for display purposes only.
  *
- * Only known display claims are extracted (iterating all keys uses
+ * <p>Only known display claims are extracted (iterating all keys uses
  * JSONObject methods that are not available in JVM unit tests).
  */
 public final class AdmarkIdToken {

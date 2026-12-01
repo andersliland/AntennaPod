@@ -1,5 +1,6 @@
 package de.danoeh.antennapod.net.admark;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -24,6 +25,8 @@ public final class AdmarkAuth {
     public static final Uri REDIRECT_URI = Uri.parse("antennapod-admark://auth/callback");
     private static final String STATE_KEY = "auth_state";
     private static final Object TOKEN_REFRESH_LOCK = new Object();
+    // Constructed only with the application context in authService().
+    @SuppressLint("StaticFieldLeak")
     private static AuthorizationService authService;
 
     private AdmarkAuth() {
