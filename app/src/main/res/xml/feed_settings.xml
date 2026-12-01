@@ -13,12 +13,20 @@
             android:summary="@string/pref_admark_include_sum"
             android:title="@string/pref_admark_include_title" />
 
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
+        <ListPreference
+            android:defaultValue="full"
             android:dependency="admarkInclude"
-            android:key="admarkEdgesMode"
-            android:summary="@string/pref_admark_edges_sum"
-            android:title="@string/pref_admark_edges_title" />
+            android:entries="@array/admark_ad_mode_entries"
+            android:entryValues="@array/admark_ad_mode_values"
+            android:key="admarkAdMode"
+            android:summary="@string/pref_admark_mode_sum"
+            android:title="@string/pref_admark_mode_title" />
+
+        <Preference
+            android:dependency="admarkInclude"
+            android:key="admarkAnalysisWindows"
+            android:summary="@string/pref_admark_windows_sum"
+            android:title="@string/pref_admark_windows_title" />
 
     </PreferenceCategory>
 

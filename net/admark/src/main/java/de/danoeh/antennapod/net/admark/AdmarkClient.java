@@ -18,6 +18,7 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -449,6 +450,59 @@ public class AdmarkClient {
         }
         RequestBody requestBody = RequestBody.create(payload.toString(), JSON);
         Request.Builder builder = new Request.Builder().url(url).patch(requestBody);
+        addAuth(builder);
+        Result r = execute(builder, false);
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        try {
+            return AdmarkResponseParser.parseSubscription(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
+        }
+    }
+
+    @NonNull
+    public AdmarkSubscriptionResult putAnalysisWindows(@NonNull String podcastId,
+                                                       @NonNull JSONArray windows)
+            throws IOException, JSONException {
+        String base = AdmarkPreferences.getBaseUrl();
+        if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
+            throw new IOException("Missing AdMark base URL or podcast id");
+        }
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId
+                + AdmarkApiPaths.WINDOWS_PATH_SUFFIX);
+        if (url == null) {
+            throw new IOException("Invalid AdMark windows URL");
+        }
+        RequestBody requestBody = RequestBody.create(windows.toString(), JSON);
+        Request.Builder builder = new Request.Builder().url(url).put(requestBody);
+        addAuth(builder);
+        Result r = execute(builder, false);
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        try {
+            return AdmarkResponseParser.parseSubscription(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
+        }
+    }
+
+    @NonNull
+    public AdmarkSubscriptionResult resetAnalysisWindows(@NonNull String podcastId)
+            throws IOException, JSONException {
+        String base = AdmarkPreferences.getBaseUrl();
+        if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
+            throw new IOException("Missing AdMark base URL or podcast id");
+        }
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId
+                + AdmarkApiPaths.WINDOWS_RESET_PATH_SUFFIX);
+        if (url == null) {
+            throw new IOException("Invalid AdMark windows reset URL");
+        }
+        RequestBody requestBody = RequestBody.create("{}", JSON);
+        Request.Builder builder = new Request.Builder().url(url).post(requestBody);
         addAuth(builder);
         Result r = execute(builder, false);
         if (!r.ok()) {
