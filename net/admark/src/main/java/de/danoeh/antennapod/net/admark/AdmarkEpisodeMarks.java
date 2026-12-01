@@ -18,6 +18,9 @@ public class AdmarkEpisodeMarks {
     private final String audioSha256;
     private String stage;
     private int percent = -1;
+    private String errorCode;
+    private String errorMessage;
+    private String errorDetail;
 
     public AdmarkEpisodeMarks(Status status, List<AdmarkSkipRange> ranges) {
         this(status, ranges, null, null);
@@ -38,6 +41,30 @@ public class AdmarkEpisodeMarks {
         this.stage = stage;
         this.percent = percent >= 0 && percent <= 100 ? percent : -1;
         return this;
+    }
+
+    /** Server-side failure info from /api/lookup or /api/jobs (error_code, error, error_detail). */
+    public AdmarkEpisodeMarks withError(String code, String message, String detail) {
+        this.errorCode = code;
+        this.errorMessage = message;
+        this.errorDetail = detail;
+        return this;
+    }
+
+    public String getErrorCode() {
+        return errorCode;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public String getErrorDetail() {
+        return errorDetail;
+    }
+
+    public boolean hasErrorInfo() {
+        return errorCode != null || errorMessage != null || errorDetail != null;
     }
 
     public String getStage() {
