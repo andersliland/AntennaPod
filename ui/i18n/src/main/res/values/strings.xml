@@ -488,7 +488,14 @@
     <string name="pref_admark_include_sum">Register this podcast and analyze its episodes</string>
     <string name="admark_badge">Admark</string>
     <string name="admark_detail_ready">%1$s · Ready to listen · %2$s · %3$s</string>
-    <string name="admark_detail_failed">%1$s · Analysis failed · Tap to retry</string>
+    <string name="admark_detail_failed">%1$s · Analysis failed · Tap for details</string>
+    <string name="admark_detail_failed_reason">%1$s · Failed (%2$s) · Tap for details</string>
+    <string name="admark_starting_up">%1$s is starting up, please wait… (%2$d s)</string>
+    <string name="admark_error_title">AdMark error details</string>
+    <string name="admark_status_title">AdMark status</string>
+    <string name="admark_copy_details">Copy</string>
+    <string name="admark_retry">Retry</string>
+    <string name="admark_error_no_details">No technical details recorded for this failure (it happened before this app version). Tap Retry to try again; new failures include the HTTP status, request id and server error.</string>
     <plurals name="admark_segments">
         <item quantity="one">%d ad segment</item>
         <item quantity="other">%d ad segments</item>

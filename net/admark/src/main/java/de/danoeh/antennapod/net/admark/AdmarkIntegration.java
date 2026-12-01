@@ -34,6 +34,12 @@ public final class AdmarkIntegration {
         });
     }
 
+    /** Full technical report of the episode's last AdMark failure, or null. */
+    @Nullable
+    public static String getScanErrorDetails(@NonNull FeedItem item) {
+        return AdmarkService.getInstance().getScanErrorDetails(item);
+    }
+
     public static void onAppReady() {
         AdmarkService.getInstance().scheduleMigrationIfNeeded();
     }

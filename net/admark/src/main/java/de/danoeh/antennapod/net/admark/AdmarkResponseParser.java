@@ -99,7 +99,31 @@ public final class AdmarkResponseParser {
         if ("failed".equals(stage)) {
             status = AdmarkEpisodeMarks.Status.FAILED;
         }
-        return new AdmarkEpisodeMarks(status, ranges, jobId, audioSha256).withProgress(stage, percent);
+        AdmarkEpisodeMarks marks = new AdmarkEpisodeMarks(status, ranges, jobId, audioSha256)
+                .withProgress(stage, percent);
+        String errorCode = firstString(root, "error_code", "errorCode");
+        String errorMessage = null;
+        Object errorObj = root.opt("error");
+        if (errorObj instanceof JSONObject) {
+            JSONObject err = (JSONObject) errorObj;
+            if (errorCode == null) {
+                errorCode = firstString(err, "code");
+            }
+            errorMessage = firstString(err, "message");
+        } else if (errorObj instanceof String && !((String) errorObj).isEmpty()) {
+            errorMessage = (String) errorObj;
+        }
+        String description = firstString(root, "error_description", "errorDescription");
+        if (description != null) {
+            errorMessage = errorMessage == null ? description : errorMessage + " — " + description;
+        }
+        Object detail = root.opt("error_detail");
+        String errorDetail = detail == null || detail == JSONObject.NULL ? null
+                : (detail instanceof JSONObject ? ((JSONObject) detail).toString(2) : String.valueOf(detail));
+        if (errorCode != null || errorMessage != null || errorDetail != null) {
+            marks.withError(errorCode, errorMessage, errorDetail);
+        }
+        return marks;
     }
 
     private static AdmarkSkipRange parseRange(JSONObject item) {

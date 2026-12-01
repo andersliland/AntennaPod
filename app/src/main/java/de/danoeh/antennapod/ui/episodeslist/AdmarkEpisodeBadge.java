@@ -2,7 +2,13 @@ package de.danoeh.antennapod.ui.episodeslist;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.util.Log;
+import android.util.TypedValue;
+import android.widget.ScrollView;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -26,6 +32,8 @@ import de.danoeh.antennapod.ui.common.Converter;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
 
 public final class AdmarkEpisodeBadge {
+    private static final String TAG = "AdmarkEpisodeBadge";
+
     public interface StillBound {
         boolean test(long itemId);
     }
@@ -115,22 +123,83 @@ public final class AdmarkEpisodeBadge {
             }
             boolean canDownload = summary != null && summary.getStatus() == AdmarkScanSummary.Status.READY
                     && !summary.isAudioReady() && AdmarkIntegration.tracks(item);
-            anchor.setOnClickListener(canAnalyze ? v -> {
-                anchor.setEnabled(false);
-                anchor.setText(R.string.admark_submitting);
-                AdmarkIntegration.analyzeEpisode(item, result -> activity.runOnUiThread(() -> {
-                    if (!current()) {
-                        return;
-                    }
-                    anchor.setEnabled(true);
-                    show(result);
-                    schedule();
-                }));
-            } : canDownload ? v -> downloadAudio() : null);
-            anchor.setClickable(canAnalyze || canDownload);
+            boolean failed = summary != null && summary.getStatus() == AdmarkScanSummary.Status.FAILED;
+            anchor.setOnClickListener(failed ? v -> showErrorDetails(summary, canAnalyze)
+                    : canAnalyze ? v -> analyze() : canDownload ? v -> downloadAudio() : null);
+            anchor.setClickable(failed || canAnalyze || canDownload);
+            anchor.setOnLongClickListener(summary == null ? null : v -> {
+                showErrorDetails(summary, canAnalyze);
+                return true;
+            });
             if (onApplied != null) {
                 onApplied.run();
             }
+        }
+
+        void analyze() {
+            anchor.setEnabled(false);
+            anchor.setText(R.string.admark_submitting);
+            AdmarkIntegration.analyzeEpisode(item, result -> activity.runOnUiThread(() -> {
+                if (!current()) {
+                    return;
+                }
+                anchor.setEnabled(true);
+                show(result);
+                schedule();
+            }));
+        }
+
+        /** Technical details (selectable + copyable) with Retry. */
+        void showErrorDetails(@NonNull AdmarkScanSummary summary, boolean canRetry) {
+            String details = summary.getErrorDetails();
+            if (details == null && summary.getStatus() == AdmarkScanSummary.Status.FAILED) {
+                details = AdmarkIntegration.getScanErrorDetails(item);
+            }
+            StringBuilder text = new StringBuilder();
+            text.append("Status: ").append(summary.getStatus());
+            if (summary.getStage() != null) {
+                text.append(" (stage ").append(summary.getStage());
+                if (summary.getPercent() >= 0) {
+                    text.append(", ").append(summary.getPercent()).append('%');
+                }
+                text.append(')');
+            }
+            text.append('\n');
+            if (summary.getStatus() == AdmarkScanSummary.Status.READY) {
+                text.append("Segments: ").append(summary.getSegmentCount()).append(", ad time ")
+                        .append(summary.getTotalAdMs() / 1000).append(" s, audio verified: ")
+                        .append(summary.isAudioReady()).append('\n');
+            }
+            text.append('\n').append(details != null ? details
+                    : activity.getString(R.string.admark_error_no_details));
+            final String report = text.toString();
+            Log.i(TAG, "AdMark status for " + item.getTitle() + "\n" + report);
+            TextView view = new TextView(activity);
+            int pad = (int) (20 * activity.getResources().getDisplayMetrics().density);
+            view.setPadding(pad, pad / 2, pad, 0);
+            view.setText(report);
+            view.setTextIsSelectable(true);
+            view.setTypeface(Typeface.MONOSPACE);
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            ScrollView scroll = new ScrollView(activity);
+            scroll.addView(view);
+            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
+                    .setTitle(summary.getStatus() == AdmarkScanSummary.Status.FAILED
+                            ? R.string.admark_error_title : R.string.admark_status_title)
+                    .setView(scroll)
+                    .setNeutralButton(R.string.admark_copy_details, (dialog, which) -> {
+                        ClipboardManager clipboard =
+                                (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (clipboard != null) {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("AdMark error", report));
+                            Toast.makeText(activity, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton(R.string.close_label, null);
+            if (canRetry) {
+                builder.setPositiveButton(R.string.admark_retry, (dialog, which) -> analyze());
+            }
+            builder.show();
         }
 
         void downloadAudio() {
@@ -268,6 +337,10 @@ public final class AdmarkEpisodeBadge {
                     (int) Math.min(scan.getTotalAdMs(), Integer.MAX_VALUE));
             return context.getString(R.string.admark_detail_ready, badge, segments, time);
         }
+        if (scan.isStarting()) {
+            long seconds = Math.max(0, scan.getStartingElapsedMs() / 1000);
+            return context.getString(R.string.admark_starting_up, badge, seconds);
+        }
         if (scan.getStatus() == AdmarkScanSummary.Status.PENDING) {
             int stageId;
             String stage = scan.getStage();
@@ -285,6 +358,9 @@ public final class AdmarkEpisodeBadge {
             String stageText = context.getString(stageId);
             return scan.getPercent() < 0 ? stageText
                     : context.getString(R.string.admark_stage_percent, stageText, scan.getPercent());
+        }
+        if (scan.getErrorSummary() != null) {
+            return context.getString(R.string.admark_detail_failed_reason, badge, scan.getErrorSummary());
         }
         return context.getString(R.string.admark_detail_failed, badge);
     }

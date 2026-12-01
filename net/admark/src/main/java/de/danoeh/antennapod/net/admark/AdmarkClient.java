@@ -1,5 +1,6 @@
 package de.danoeh.antennapod.net.admark;
 
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -21,34 +22,245 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 public class AdmarkClient {
     private static final String TAG = "AdmarkClient";
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
     private static final int CONNECT_TIMEOUT_MS = 10000;
-    private static final int CALL_TIMEOUT_MS = 15000;
-    private static final int IDEMPOTENT_GET_ATTEMPTS = 2;
+    /** The cold-start proxy holds API requests while KEDA scales AdMark up. */
+    private static final int READ_TIMEOUT_MS = 30000;
+    private static final int CALL_TIMEOUT_MS = 45000;
+    private static final int BODY_READ_LIMIT = 64 * 1024;
+    private static final ThreadLocal<AdmarkColdStart.Listener> COLD_LISTENER = new ThreadLocal<>();
+
+    /** Raw HTTP outcome after cold-start handling. */
+    static final class Result {
+        final String method;
+        final String url;
+        final int code;
+        final String body;
+        final String contentType;
+        final String requestId;
+        final String serverVersion;
+        final long durationMs;
+        final int attempts;
+
+        Result(String method, String url, int code, String body, String contentType, String requestId,
+                String serverVersion, long durationMs, int attempts) {
+            this.method = method;
+            this.url = url;
+            this.code = code;
+            this.body = body;
+            this.contentType = contentType;
+            this.requestId = requestId;
+            this.serverVersion = serverVersion;
+            this.durationMs = durationMs;
+            this.attempts = attempts;
+        }
+
+        boolean ok() {
+            return code >= 200 && code < 300;
+        }
+    }
+
+    /** Progress callback for cold starts on the current thread (UI "starting up" state). */
+    public static void setColdStartListener(@Nullable AdmarkColdStart.Listener listener) {
+        if (listener == null) {
+            COLD_LISTENER.remove();
+        } else {
+            COLD_LISTENER.set(listener);
+        }
+    }
 
     /**
-     * Executes with explicit timeouts so a hung AdMark server cannot stall the
-     * playback-skip path, retrying idempotent GETs once on transport errors.
+     * Executes a request, waiting for a cold AdMark: the coldproxy booting page,
+     * 502/503/504 and read timeouts while the pod starts are retried with
+     * exponential backoff for up to {@link AdmarkColdStart#MAX_WAIT_MS}.
+     * Everything else surfaces as a detailed {@link AdmarkHttpException}.
      */
-    private Response execute(Request.Builder builder, boolean idempotent) throws IOException {
+    private Result execute(Request.Builder builder, boolean idempotent) throws IOException {
         OkHttpClient scoped = AntennapodHttpClient.getHttpClient().newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                .readTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .build();
-        IOException failure = null;
-        for (int attempt = 0; attempt < (idempotent ? IDEMPOTENT_GET_ATTEMPTS : 1); attempt++) {
-            try {
-                return scoped.newCall(builder.build()).execute();
+        String requestId = "ap-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        builder.header("X-Request-ID", requestId);
+        builder.header("Accept", "application/json");
+        Request request = builder.build();
+        String method = request.method();
+        String url = redact(request.url());
+        String expectedHost = request.url().host();
+        long started = SystemClock.elapsedRealtime();
+        int attempt = 0;
+        String lastReason = null;
+        while (true) {
+            attempt++;
+            long elapsed = SystemClock.elapsedRealtime() - started;
+            try (Response response = scoped.newCall(request).execute()) {
+                String body = readBody(response);
+                String contentType = response.header("Content-Type");
+                String finalHost = response.request().url().host();
+                AdmarkColdStart.Verdict verdict = AdmarkColdStart.classify(response.code(), contentType,
+                        response.header("Retry-After"), finalHost, expectedHost, body);
+                String rid = firstNonEmpty(response.header("X-Request-ID"), requestId);
+                long duration = SystemClock.elapsedRealtime() - started;
+                switch (verdict) {
+                    case WAKING:
+                        lastReason = "HTTP " + response.code() + " " + (contentType == null ? "" : contentType);
+                        if (duration < AdmarkColdStart.MAX_WAIT_MS) {
+                            waitForWake(duration, attempt, lastReason);
+                            continue;
+                        }
+                        throw new AdmarkHttpException.Builder(AdmarkHttpException.Kind.COLD_START_TIMEOUT, method, url)
+                                .status(response.code()).requestId(rid).contentType(contentType).body(body)
+                                .serverMessage("AdMark did not finish starting within "
+                                        + (AdmarkColdStart.MAX_WAIT_MS / 1000) + " s")
+                                .durationMs(duration).attempts(attempt).build();
+                    case AUTH_REDIRECT:
+                        throw new AdmarkHttpException.Builder(AdmarkHttpException.Kind.AUTH_REDIRECT, method, url)
+                                .status(response.code()).requestId(rid).contentType(contentType).body(body)
+                                .serverMessage("Redirected to " + redact(response.request().url())
+                                        + " (token rejected by the edge? sign in with Alto again)")
+                                .durationMs(duration).attempts(attempt).build();
+                    case UNEXPECTED:
+                        throw new AdmarkHttpException.Builder(AdmarkHttpException.Kind.UNEXPECTED_BODY, method, url)
+                                .status(response.code()).requestId(rid).contentType(contentType).body(body)
+                                .serverMessage("Expected JSON from the AdMark API")
+                                .durationMs(duration).attempts(attempt).build();
+                    default:
+                        return new Result(method, url, response.code(), body, contentType, rid,
+                                response.header("X-Admark-Version"), duration, attempt);
+                }
+            } catch (AdmarkHttpException e) {
+                Log.e(TAG, e.getDetails());
+                throw e;
             } catch (IOException e) {
-                failure = e;
+                long duration = SystemClock.elapsedRealtime() - started;
+                boolean waking = e instanceof SocketTimeoutException || e instanceof ConnectException
+                        || (e instanceof InterruptedIOException && "timeout".equals(e.getMessage()));
+                boolean retryable = waking && (idempotent || attempt == 1);
+                if (retryable && duration < AdmarkColdStart.MAX_WAIT_MS) {
+                    lastReason = e.getClass().getSimpleName() + ": " + e.getMessage();
+                    waitForWake(duration, attempt, lastReason);
+                    continue;
+                }
+                AdmarkHttpException wrapped = new AdmarkHttpException.Builder(
+                        waking && duration >= AdmarkColdStart.MAX_WAIT_MS
+                                ? AdmarkHttpException.Kind.COLD_START_TIMEOUT : AdmarkHttpException.Kind.TRANSPORT,
+                        method, url)
+                        .requestId(requestId).serverMessage(lastReason)
+                        .durationMs(duration).attempts(attempt).build(e);
+                Log.e(TAG, wrapped.getDetails());
+                throw wrapped;
             }
         }
-        throw failure;
+    }
+
+    private static void waitForWake(long elapsedMs, int attempt, String reason) throws IOException {
+        AdmarkColdStart.Listener listener = COLD_LISTENER.get();
+        if (listener != null) {
+            try {
+                listener.onWaking(elapsedMs, attempt, reason);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "cold-start listener failed", e);
+            }
+        }
+        long delay = AdmarkColdStart.backoffMs(attempt - 1);
+        Log.i(TAG, "AdMark is starting up (" + reason + "); retry " + attempt + " in " + delay + " ms, waited "
+                + elapsedMs + " ms");
+        try {
+            Thread.sleep(delay);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException("interrupted while waiting for AdMark to start");
+        }
+    }
+
+    private static String readBody(Response response) throws IOException {
+        if (response.body() == null) {
+            return "";
+        }
+        okio.BufferedSource source = response.body().source();
+        source.request(BODY_READ_LIMIT);
+        long size = Math.min(source.getBuffer().size(), BODY_READ_LIMIT);
+        return source.getBuffer().clone().readUtf8(size);
+    }
+
+    /** Builds a detailed exception for a non-success JSON response. */
+    static AdmarkHttpException httpError(Result r) {
+        String code = null;
+        String message = null;
+        String rid = r.requestId;
+        try {
+            JSONObject root = new JSONObject(r.body);
+            JSONObject err = root.optJSONObject("error");
+            if (err != null) {
+                code = emptyToNull(err.optString("code", null));
+                message = emptyToNull(err.optString("message", null));
+                rid = firstNonEmpty(emptyToNull(err.optString("request_id", null)), rid);
+            }
+            if (message == null) {
+                Object detail = root.opt("detail");
+                message = detail == null ? null : String.valueOf(detail);
+            }
+            if (code == null) {
+                code = emptyToNull(root.optString("error_code", null));
+            }
+        } catch (JSONException ignored) {
+            // Not JSON: the body snippet carries the information.
+        }
+        AdmarkHttpException e = new AdmarkHttpException.Builder(AdmarkHttpException.Kind.HTTP, r.method, r.url)
+                .status(r.code).requestId(rid).serverCode(code).serverMessage(message)
+                .contentType(r.contentType).body(r.body).serverVersion(r.serverVersion)
+                .durationMs(r.durationMs).attempts(r.attempts).build();
+        Log.e(TAG, e.getDetails());
+        return e;
+    }
+
+    /** Wraps a JSON parse failure of a 2xx body. */
+    static AdmarkHttpException parseError(Result r, JSONException cause) {
+        AdmarkHttpException e = new AdmarkHttpException.Builder(AdmarkHttpException.Kind.UNEXPECTED_BODY,
+                r.method, r.url)
+                .status(r.code).requestId(r.requestId).contentType(r.contentType).body(r.body)
+                .serverVersion(r.serverVersion).serverMessage("Malformed JSON response")
+                .durationMs(r.durationMs).attempts(r.attempts).build(cause);
+        Log.e(TAG, e.getDetails());
+        return e;
+    }
+
+    /** Drops capability tokens from URLs before they are logged or shown. */
+    static String redact(HttpUrl url) {
+        HttpUrl.Builder b = url.newBuilder();
+        for (String name : url.queryParameterNames()) {
+            String lower = name.toLowerCase(Locale.ROOT);
+            if (lower.contains("token") || lower.contains("key") || lower.contains("secret")) {
+                b.setQueryParameter(name, "REDACTED");
+            }
+        }
+        return b.build().toString();
+    }
+
+    private static String firstNonEmpty(String a, String b) {
+        return TextUtils.isEmpty(a) ? b : a;
+    }
+
+    private static String emptyToNull(String s) {
+        return TextUtils.isEmpty(s) || "null".equals(s) ? null : s;
+    }
+
+    private static AdmarkEpisodeMarks parseMarks(Result r) throws AdmarkHttpException {
+        try {
+            return AdmarkResponseParser.parse(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
+        }
     }
 
     public AdmarkEpisodeMarks fetchMarks(@NonNull FeedItem item) throws IOException, JSONException {
@@ -58,16 +270,14 @@ public class AdmarkClient {
         }
         Request.Builder builder = new Request.Builder().url(url).get();
         addAuth(builder);
-        try (Response response = execute(builder, true)) {
-            if (response.code() == 404) {
-                return AdmarkEpisodeMarks.missing();
-            }
-            if (!response.isSuccessful()) {
-                throw new IOException("fetchMarks HTTP " + response.code());
-            }
-            String body = response.body() == null ? "" : response.body().string();
-            return AdmarkResponseParser.parse(body);
+        Result r = execute(builder, true);
+        if (r.code == 404) {
+            return AdmarkEpisodeMarks.missing();
         }
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        return parseMarks(r);
     }
 
     public AdmarkEpisodeMarks enqueueAnalyze(@NonNull FeedItem item) throws IOException, JSONException {
@@ -101,21 +311,14 @@ public class AdmarkClient {
         RequestBody requestBody = RequestBody.create(payload.toString(), JSON);
         Request.Builder builder = new Request.Builder().url(url).post(requestBody);
         addAuth(builder);
-        try (Response response = execute(builder, false)) {
-            if (response.code() == 404) {
-                Log.w(TAG, "enqueueAnalyze path not found");
-                return AdmarkEpisodeMarks.failed();
-            }
-            if (!response.isSuccessful() && response.code() != 202) {
-                Log.w(TAG, "enqueueAnalyze HTTP " + response.code());
-                return AdmarkEpisodeMarks.failed();
-            }
-            String body = response.body() == null ? "" : response.body().string();
-            if (TextUtils.isEmpty(body)) {
-                return new AdmarkEpisodeMarks(AdmarkEpisodeMarks.Status.PENDING, null);
-            }
-            return AdmarkResponseParser.parse(body);
+        Result r = execute(builder, false);
+        if (!r.ok()) {
+            throw httpError(r);
         }
+        if (TextUtils.isEmpty(r.body)) {
+            return new AdmarkEpisodeMarks(AdmarkEpisodeMarks.Status.PENDING, null);
+        }
+        return parseMarks(r);
     }
 
     /**
@@ -131,8 +334,13 @@ public class AdmarkClient {
         if (url == null) {
             return false;
         }
+        OkHttpClient scoped = AntennapodHttpClient.getHttpClient().newBuilder()
+                .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .build();
         Request request = new Request.Builder().url(url).header("Range", "bytes=0-0").build();
-        try (Response response = execute(request.newBuilder(), true)) {
+        try (Response response = scoped.newCall(request).execute()) {
             boolean statusOk = response.code() == 200 || response.code() == 206;
             String sha = response.header(AdmarkApiPaths.AUDIO_SHA256_HEADER);
             return statusOk && AdmarkSha256.matches(expectedSha, sha);
@@ -150,16 +358,14 @@ public class AdmarkClient {
         }
         Request.Builder builder = new Request.Builder().url(url).get();
         addAuth(builder);
-        try (Response response = execute(builder, true)) {
-            if (response.code() == 404) {
-                return AdmarkEpisodeMarks.missing();
-            }
-            if (!response.isSuccessful()) {
-                throw new IOException("fetchJob HTTP " + response.code());
-            }
-            String body = response.body() == null ? "" : response.body().string();
-            return AdmarkResponseParser.parse(body);
+        Result r = execute(builder, true);
+        if (r.code == 404) {
+            return AdmarkEpisodeMarks.missing();
         }
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        return parseMarks(r);
     }
 
     @NonNull
@@ -181,18 +387,21 @@ public class AdmarkClient {
         RequestBody requestBody = RequestBody.create(payload.toString(), JSON);
         Request.Builder builder = new Request.Builder().url(url).post(requestBody);
         addAuth(builder);
-        try (Response response = execute(builder, false)) {
-            if (!response.isSuccessful()) {
-                throw new IOException("registerSubscription HTTP " + response.code());
-            }
-            String body = response.body() == null ? "" : response.body().string();
-            AdmarkSubscriptionResult result = AdmarkResponseParser.parseSubscription(body);
-            if (TextUtils.isEmpty(result.getFeedUrl())) {
-                return new AdmarkSubscriptionResult(result.getId(), result.getProxiedFeedUrl(),
-                        feedUrl, result.getAccessToken());
-            }
-            return result;
+        Result r = execute(builder, false);
+        if (!r.ok()) {
+            throw httpError(r);
         }
+        AdmarkSubscriptionResult result;
+        try {
+            result = AdmarkResponseParser.parseSubscription(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
+        }
+        if (TextUtils.isEmpty(result.getFeedUrl())) {
+            return new AdmarkSubscriptionResult(result.getId(), result.getProxiedFeedUrl(),
+                    feedUrl, result.getAccessToken());
+        }
+        return result;
     }
 
     @Nullable
@@ -207,16 +416,14 @@ public class AdmarkClient {
         }
         Request.Builder builder = new Request.Builder().url(url).get();
         addAuth(builder);
-        try (Response response = execute(builder, true)) {
-            if (!response.isSuccessful()) {
-                throw new IOException("fetchSubscriptions HTTP " + response.code());
-            }
-            String body = response.body() == null ? "" : response.body().string();
-            try {
-                return AdmarkResponseParser.parseSubscriptions(body);
-            } catch (JSONException e) {
-                throw new IOException("Malformed subscriptions response", e);
-            }
+        Result r = execute(builder, true);
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        try {
+            return AdmarkResponseParser.parseSubscriptions(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
         }
     }
 
@@ -240,11 +447,9 @@ public class AdmarkClient {
         }
         Request.Builder builder = new Request.Builder().url(urlBuilder.build()).delete();
         addAuth(builder);
-        try (Response response = execute(builder, false)) {
-            if (!response.isSuccessful() && response.code() != 404) {
-                Log.w(TAG, "unregisterSubscription HTTP " + response.code());
-                throw new IOException("unregisterSubscription HTTP " + response.code());
-            }
+        Result r = execute(builder, false);
+        if (!r.ok() && r.code != 404) {
+            throw httpError(r);
         }
     }
 
@@ -285,7 +490,12 @@ public class AdmarkClient {
         String token = AdmarkAuth.freshAccessToken();
         if (TextUtils.isEmpty(token)) {
             AdmarkPreferences.setAuthError("Sign in with Alto to use Admark");
-            throw new IOException("Sign in with Alto to use Admark");
+            String authError = AdmarkPreferences.getAuthError();
+            throw new AdmarkHttpException.Builder(AdmarkHttpException.Kind.NOT_SIGNED_IN, "AUTH",
+                    String.valueOf(AdmarkPreferences.getBaseUrl()))
+                    .serverMessage("No Alto access token (Settings → admark → Sign in with Alto). Last auth error: "
+                            + authError)
+                    .build();
         }
         builder.header("Authorization", "Bearer " + token);
     }
