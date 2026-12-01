@@ -19,6 +19,12 @@ public final class AdmarkScanSummary {
     private String stage;
     private int percent = -1;
     private boolean audioReady;
+    private String errorSummary;
+    private String errorDetails;
+    private long startingElapsedMs = -1;
+
+    /** Stage reported while the client waits for a cold AdMark (coldstart proxy). */
+    public static final String STAGE_STARTING = "starting";
 
     private AdmarkScanSummary(Status status, int segmentCount, long totalAdMs) {
         this.status = status;
@@ -35,7 +41,51 @@ public final class AdmarkScanSummary {
         summary.stage = stage;
         summary.percent = percent;
         summary.audioReady = ready;
+        summary.errorSummary = errorSummary;
+        summary.errorDetails = errorDetails;
+        summary.startingElapsedMs = startingElapsedMs;
         return summary;
+    }
+
+    /** PENDING summary shown while AdMark scales up from zero. */
+    public static AdmarkScanSummary starting(long elapsedMs) {
+        AdmarkScanSummary summary = new AdmarkScanSummary(Status.PENDING, 0, 0);
+        summary.stage = STAGE_STARTING;
+        summary.startingElapsedMs = Math.max(0, elapsedMs);
+        return summary;
+    }
+
+    /** FAILED summary carrying a short reason and the full technical report. */
+    public static AdmarkScanSummary failed(@Nullable String shortReason, @Nullable String details) {
+        AdmarkScanSummary summary = new AdmarkScanSummary(Status.FAILED, 0, 0);
+        summary.errorSummary = shortReason;
+        summary.errorDetails = details;
+        return summary;
+    }
+
+    public AdmarkScanSummary withError(@Nullable String shortReason, @Nullable String details) {
+        AdmarkScanSummary copy = withAudioReady(audioReady);
+        copy.errorSummary = shortReason;
+        copy.errorDetails = details;
+        return copy;
+    }
+
+    public boolean isStarting() {
+        return status == Status.PENDING && STAGE_STARTING.equals(stage);
+    }
+
+    public long getStartingElapsedMs() {
+        return startingElapsedMs;
+    }
+
+    @Nullable
+    public String getErrorSummary() {
+        return errorSummary;
+    }
+
+    @Nullable
+    public String getErrorDetails() {
+        return errorDetails;
     }
 
     public String getStage() {

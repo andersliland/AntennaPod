@@ -405,13 +405,112 @@ public final class AdmarkService {
 
     @Nullable
     public AdmarkScanSummary getStoredScan(@NonNull FeedItem item) {
-        AdmarkEpisodeMarks marks = cache.get(cacheKey(item));
+        String key = cacheKey(item);
+        AdmarkEpisodeMarks marks = cache.get(key);
         AdmarkScanSummary summary = marks == null
-                ? AdmarkScanSummary.parse(AdmarkPreferences.getScanSummary(cacheKey(item)))
+                ? AdmarkScanSummary.parse(AdmarkPreferences.getScanSummary(key))
                 : AdmarkScanSummary.fromMarks(marks);
         String signature = audioSignature(item);
-        return summary == null ? null : summary.withAudioReady(
-                signature != null && signature.equals(verifiedAudio.get(item.getId())));
+        if (summary == null) {
+            return null;
+        }
+        summary = summary.withAudioReady(signature != null && signature.equals(verifiedAudio.get(item.getId())));
+        if (summary.getStatus() == AdmarkScanSummary.Status.FAILED) {
+            String[] error = splitError(AdmarkPreferences.getScanError(key));
+            if (error != null) {
+                summary = summary.withError(error[0], error[1]);
+            }
+        }
+        return summary;
+    }
+
+    /** Last technical error report for the episode, if any. */
+    @Nullable
+    public String getScanErrorDetails(@NonNull FeedItem item) {
+        String[] error = splitError(AdmarkPreferences.getScanError(cacheKey(item)));
+        return error == null ? null : error[1];
+    }
+
+    @Nullable
+    private static String[] splitError(@Nullable String stored) {
+        if (TextUtils.isEmpty(stored)) {
+            return null;
+        }
+        int split = stored.indexOf("\n\n");
+        if (split < 0) {
+            return new String[]{stored, stored};
+        }
+        return new String[]{stored.substring(0, split), stored.substring(split + 2)};
+    }
+
+    private static void storeError(@NonNull String key, @NonNull String shortReason, @NonNull String details) {
+        AdmarkPreferences.putScanError(key, shortReason + "\n\n" + details);
+    }
+
+    /** Short reason + full report for a client-side failure. */
+    @NonNull
+    static String[] describeFailure(@NonNull String operation, @NonNull FeedItem item, @NonNull Throwable error) {
+        String shortReason;
+        if (error instanceof AdmarkHttpException) {
+            AdmarkHttpException http = (AdmarkHttpException) error;
+            shortReason = operation + ": " + http.getShortReason();
+        } else {
+            shortReason = operation + ": " + error.getClass().getSimpleName();
+        }
+        StringBuilder details = new StringBuilder();
+        details.append("Operation: ").append(operation).append('\n');
+        appendEpisode(details, item);
+        details.append('\n').append(AdmarkHttpException.describe(error));
+        return new String[]{shortReason, details.toString()};
+    }
+
+    /** Report for a job the server marked as failed (error_code / error / error_detail). */
+    @Nullable
+    static String[] describeServerFailure(@NonNull FeedItem item, @NonNull AdmarkEpisodeMarks marks) {
+        if (marks.getStatus() != AdmarkEpisodeMarks.Status.FAILED) {
+            return null;
+        }
+        final String code = marks.getErrorCode();
+        final String shortReason = "Server: " + (code != null ? code
+                : marks.getErrorMessage() != null ? marks.getErrorMessage() : "analysis failed");
+        StringBuilder details = new StringBuilder("AdMark analysis failed on the server\n");
+        appendEpisode(details, item);
+        if (marks.getJobId() != null) {
+            details.append("Job id: ").append(marks.getJobId()).append('\n');
+        }
+        if (marks.getStage() != null) {
+            details.append("Stage: ").append(marks.getStage()).append('\n');
+        }
+        details.append("Error code: ").append(code == null ? "(none reported)" : code).append('\n');
+        if (marks.getErrorMessage() != null) {
+            details.append("Message: ").append(marks.getErrorMessage()).append('\n');
+        }
+        if (marks.getErrorDetail() != null) {
+            details.append("Detail:\n").append(marks.getErrorDetail()).append('\n');
+        }
+        details.append("Time: ").append(AdmarkHttpException.isoUtc(System.currentTimeMillis())).append('\n');
+        details.append("Tap Retry to submit the episode again.");
+        return new String[]{shortReason, details.toString()};
+    }
+
+    private static void appendEpisode(StringBuilder sb, FeedItem item) {
+        sb.append("Episode: ").append(item.getTitle()).append('\n');
+        sb.append("GUID: ").append(item.getItemIdentifier()).append('\n');
+        if (item.getFeed() != null) {
+            sb.append("Podcast: ").append(item.getFeed().getTitle()).append('\n');
+            sb.append("Feed URL: ").append(redactUrl(AdmarkClient.resolveOriginalFeedUrl(item.getFeed())))
+                    .append('\n');
+        }
+        sb.append("AdMark base: ").append(AdmarkPreferences.getBaseUrl()).append('\n');
+    }
+
+    @Nullable
+    private static String redactUrl(@Nullable String url) {
+        if (url == null) {
+            return null;
+        }
+        HttpUrl parsed = HttpUrl.parse(url);
+        return parsed == null ? url : AdmarkClient.redact(parsed);
     }
 
     @Nullable
@@ -475,10 +574,30 @@ public final class AdmarkService {
         }
         scanExecutor.execute(() -> {
             AdmarkScanSummary summary = storedSummary;
+            AdmarkClient.setColdStartListener((elapsedMs, attempt, reason) -> {
+                List<AdmarkScanSummary.Listener> waiting;
+                synchronized (scanListeners) {
+                    List<AdmarkScanSummary.Listener> current = scanListeners.get(key);
+                    waiting = current == null ? null : new ArrayList<>(current);
+                }
+                if (waiting != null) {
+                    for (AdmarkScanSummary.Listener pending : waiting) {
+                        dispatch(pending, AdmarkScanSummary.starting(elapsedMs));
+                    }
+                }
+            });
             try {
-                summary = summaryFor(item, ensureMarksInternal(item, false, false));
+                AdmarkEpisodeMarks marks = ensureMarksInternal(item, false, false);
+                summary = withServerError(item, key, summaryFor(item, marks), marks);
             } catch (Exception e) {
-                Log.d(TAG, "refreshStoredScan failed: " + e.getMessage());
+                String[] failure = describeFailure("Lookup failed", item, e);
+                Log.e(TAG, "refreshStoredScan failed\n" + failure[1]);
+                if (storedSummary == null || storedSummary.getStatus() != AdmarkScanSummary.Status.READY) {
+                    storeError(key, failure[0], failure[1]);
+                    summary = AdmarkScanSummary.failed(failure[0], failure[1]);
+                }
+            } finally {
+                AdmarkClient.setColdStartListener(null);
             }
             List<AdmarkScanSummary.Listener> listeners;
             synchronized (scanListeners) {
@@ -532,20 +651,32 @@ public final class AdmarkService {
             return;
         }
         scanExecutor.execute(() -> {
+            String key = cacheKey(item);
             AdmarkEpisodeMarks marks;
+            AdmarkClient.setColdStartListener((elapsedMs, attempt, reason) ->
+                    dispatch(listener, AdmarkScanSummary.starting(elapsedMs)));
             try {
                 marks = client.enqueueAnalyze(item);
                 if (marks.getStatus() == AdmarkEpisodeMarks.Status.READY) {
                     marks = client.fetchMarks(item);
                 }
-            } catch (IOException | JSONException e) {
+            } catch (Exception e) {
+                String[] failure = describeFailure("Submit failed", item, e);
+                Log.e(TAG, "analyzeEpisode failed\n" + failure[1]);
                 marks = AdmarkEpisodeMarks.failed();
+                cache.put(key, marks);
+                persistScan(key, marks);
+                storeError(key, failure[0], failure[1]);
+                scanAttempts.remove(key);
+                dispatch(listener, AdmarkScanSummary.failed(failure[0], failure[1]));
+                return;
+            } finally {
+                AdmarkClient.setColdStartListener(null);
             }
-            String key = cacheKey(item);
             cache.put(key, marks);
             persistScan(key, marks);
             scanAttempts.remove(key);
-            dispatch(listener, summaryFor(item, marks));
+            dispatch(listener, withServerError(item, key, summaryFor(item, marks), marks));
         });
     }
 
@@ -753,7 +884,28 @@ public final class AdmarkService {
         return marks;
     }
 
+    /** Attaches (and persists) the server's failure report to a FAILED summary. */
+    @Nullable
+    private static AdmarkScanSummary withServerError(@NonNull FeedItem item, @NonNull String key,
+                                                     @Nullable AdmarkScanSummary summary,
+                                                     @NonNull AdmarkEpisodeMarks marks) {
+        if (summary == null || summary.getStatus() != AdmarkScanSummary.Status.FAILED) {
+            return summary;
+        }
+        String[] failure = describeServerFailure(item, marks);
+        if (failure == null) {
+            return summary;
+        }
+        Log.e(TAG, failure[1]);
+        storeError(key, failure[0], failure[1]);
+        return summary.withError(failure[0], failure[1]);
+    }
+
     private static void persistScan(@NonNull String key, @Nullable AdmarkEpisodeMarks marks) {
+        if (marks != null && marks.getStatus() != AdmarkEpisodeMarks.Status.FAILED
+                && marks.getStatus() != AdmarkEpisodeMarks.Status.UNKNOWN) {
+            AdmarkPreferences.putScanError(key, null);
+        }
         String encoded = AdmarkScanSummary.encode(marks);
         if (encoded != null) {
             AdmarkPreferences.putScanSummary(key, encoded);
