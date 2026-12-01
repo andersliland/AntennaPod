@@ -1019,6 +1019,7 @@ public final class AdmarkService {
         }
         return "item-" + item.getId();
     }
+
     @Nullable
     public AdmarkSubscriptionResult fetchSubscription(long feedId) throws IOException {
         String podcastId = AdmarkPreferences.getPodcastId(feedId);
