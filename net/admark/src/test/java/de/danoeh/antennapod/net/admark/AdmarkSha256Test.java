@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.Locale;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -27,7 +28,7 @@ public class AdmarkSha256Test {
         }
         String hex = AdmarkSha256.hexOfFile(file.getAbsolutePath());
         assertEquals("abfe82e8463f018db7f9e9d77a2e9f9f0558a0170f74a6b01d8ed5f7a79728b8", hex);
-        assertTrue(AdmarkSha256.matches(hex, hex.toUpperCase()));
+        assertTrue(AdmarkSha256.matches(hex, hex.toUpperCase(Locale.US)));
         assertFalse(AdmarkSha256.matches(hex, "00"));
     }
 

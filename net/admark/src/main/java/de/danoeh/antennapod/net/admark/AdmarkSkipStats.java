@@ -3,6 +3,8 @@ package de.danoeh.antennapod.net.admark;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.Locale;
+
 /**
  * Running total of skipped ads: how many ranges were skipped and how much
  * playback time that saved. Encoded compactly for persistence as "count|ms".
@@ -39,12 +41,12 @@ public final class AdmarkSkipStats {
         long minutes = (totalSeconds % 3600) / 60;
         long seconds = totalSeconds % 60;
         if (hours > 0) {
-            return String.format("%dh %02dm", hours, minutes);
+            return String.format(Locale.US, "%dh %02dm", hours, minutes);
         }
         if (minutes > 0) {
-            return String.format("%dm %02ds", minutes, seconds);
+            return String.format(Locale.US, "%dm %02ds", minutes, seconds);
         }
-        return String.format("%ds", seconds);
+        return String.format(Locale.US, "%ds", seconds);
     }
 
     @Nullable
