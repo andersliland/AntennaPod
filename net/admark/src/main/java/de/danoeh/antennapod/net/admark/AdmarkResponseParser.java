@@ -62,7 +62,11 @@ public final class AdmarkResponseParser {
         String adMode = firstString(root, AdmarkApiPaths.JSON_AD_MODE, "adMode");
         int window = root.optInt(AdmarkApiPaths.JSON_EDGE_WINDOW_SECONDS, 600);
         AdmarkAdModeSuggestion suggestion = parseSuggestion(root.optJSONObject(AdmarkApiPaths.JSON_SUGGESTION));
-        return new AdmarkSubscriptionResult(id, proxied, feedUrl, accessToken, adMode, window, suggestion);
+        List<AdmarkAnalysisWindow> windows = parseWindows(root.optJSONArray(
+                AdmarkApiPaths.JSON_ANALYSIS_WINDOWS));
+        String windowsSource = firstString(root, AdmarkApiPaths.JSON_ANALYSIS_WINDOWS_SOURCE);
+        return new AdmarkSubscriptionResult(id, proxied, feedUrl, accessToken, adMode, window, suggestion,
+                windows, windowsSource);
     }
 
     @Nullable
@@ -78,7 +82,24 @@ public final class AdmarkResponseParser {
         double confidence = object.optDouble(AdmarkApiPaths.JSON_CONFIDENCE, 0);
         String reason = firstString(object, AdmarkApiPaths.JSON_REASON);
         int sample = object.optInt(AdmarkApiPaths.JSON_SAMPLE_SIZE, 0);
-        return new AdmarkAdModeSuggestion(mode, window, confidence, reason, sample);
+        List<AdmarkAnalysisWindow> windows = parseWindows(object.optJSONArray(AdmarkApiPaths.JSON_WINDOWS));
+        return new AdmarkAdModeSuggestion(mode, window, confidence, reason, sample, windows);
+    }
+
+    @NonNull
+    static List<AdmarkAnalysisWindow> parseWindows(@Nullable JSONArray array) {
+        List<AdmarkAnalysisWindow> windows = new ArrayList<>();
+        if (array == null) {
+            return windows;
+        }
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject item = array.optJSONObject(i);
+            AdmarkAnalysisWindow window = AdmarkAnalysisWindow.fromJson(item);
+            if (window != null) {
+                windows.add(window);
+            }
+        }
+        return windows;
     }
 
     public static AdmarkEpisodeMarks parse(String body) throws JSONException {

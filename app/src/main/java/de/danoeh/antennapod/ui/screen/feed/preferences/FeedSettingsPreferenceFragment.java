@@ -78,7 +78,8 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
     private static final String PREF_RECONNECT_LOCAL_FOLDER = "reconnectLocalFolder";
     private static final String PREF_ADMARK_CATEGORY = "admarkCategory";
     private static final String PREF_ADMARK_INCLUDE = "admarkInclude";
-    private static final String PREF_ADMARK_EDGES = "admarkEdgesMode";
+    private static final String PREF_ADMARK_MODE = "admarkAdMode";
+    private static final String PREF_ADMARK_WINDOWS = "admarkAnalysisWindows";
 
     private Feed feed;
     private Disposable disposable;
@@ -296,30 +297,37 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
         });
         // FORK: admark
         SwitchPreferenceCompat admarkInclude = findPreference(PREF_ADMARK_INCLUDE);
-        SwitchPreferenceCompat admarkEdges = findPreference(PREF_ADMARK_EDGES);
+        ListPreference admarkMode = findPreference(PREF_ADMARK_MODE);
+        Preference admarkWindows = findPreference(PREF_ADMARK_WINDOWS);
         admarkInclude.setChecked(AdmarkPreferences.isFeedIncluded(feed.getId()));
         admarkInclude.setOnPreferenceChangeListener((preference, newValue) -> {
             boolean checked = Boolean.TRUE.equals(newValue);
             AdmarkIntegration.setFeedIncluded(feed, checked);
             admarkInclude.setChecked(checked);
-            if (admarkEdges != null) {
-                admarkEdges.setEnabled(checked);
+            if (admarkMode != null) {
+                admarkMode.setEnabled(checked);
                 if (checked) {
-                    refreshAdmarkEdgesPreference(admarkEdges, true);
+                    refreshAdmarkModePreference(admarkMode, admarkWindows, true);
                 }
+            }
+            if (admarkWindows != null) {
+                admarkWindows.setEnabled(checked);
             }
             return false;
         });
-        if (admarkEdges != null) {
-            admarkEdges.setEnabled(AdmarkPreferences.isFeedIncluded(feed.getId()));
-            admarkEdges.setOnPreferenceChangeListener((preference, newValue) -> {
-                boolean checked = Boolean.TRUE.equals(newValue);
-                Completable.fromAction(() -> AdmarkService.getInstance()
-                                .setAdMode(feed.getId(), checked ? "edges" : "full"))
+        if (admarkMode != null) {
+            boolean included = AdmarkPreferences.isFeedIncluded(feed.getId());
+            admarkMode.setEnabled(included);
+            if (admarkWindows != null) {
+                admarkWindows.setEnabled(included);
+            }
+            admarkMode.setOnPreferenceChangeListener((preference, newValue) -> {
+                String mode = String.valueOf(newValue);
+                Completable.fromAction(() -> AdmarkService.getInstance().setAdMode(feed.getId(), mode))
                         .subscribeOn(Schedulers.io())
                         .observeOn(AndroidSchedulers.mainThread())
                         .subscribe(() -> {
-                            admarkEdges.setChecked(checked);
+                            admarkMode.setValue(mode);
                             EventBus.getDefault().post(new MessageEvent(
                                     getString(R.string.admark_edges_updated)));
                         }, error -> {
@@ -329,8 +337,14 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
                         });
                 return false;
             });
-            if (AdmarkPreferences.isFeedIncluded(feed.getId())) {
-                refreshAdmarkEdgesPreference(admarkEdges, true);
+            if (admarkWindows != null) {
+                admarkWindows.setOnPreferenceClickListener(preference -> {
+                    showAdmarkWindowsDialog();
+                    return true;
+                });
+            }
+            if (included) {
+                refreshAdmarkModePreference(admarkMode, admarkWindows, true);
             }
         }
         findPreference(PREF_EDIT_FEED_URL).setOnPreferenceClickListener(preference -> {
@@ -498,29 +512,86 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
         return true;
     }
 
-    private void refreshAdmarkEdgesPreference(@NonNull SwitchPreferenceCompat admarkEdges,
-                                              boolean offerSuggestion) {
+    private void refreshAdmarkModePreference(@NonNull ListPreference admarkMode,
+                                             @Nullable Preference admarkWindows,
+                                             boolean offerSuggestion) {
         final long feedId = feed.getId();
         final String title = feed.getTitle();
         Maybe.fromCallable(() -> AdmarkService.getInstance().fetchSubscription(feedId))
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(result -> applyAdmarkSubscription(admarkEdges, result, title,
+                .subscribe(result -> applyAdmarkSubscription(admarkMode, admarkWindows, result, title,
                         feedId, offerSuggestion), error ->
                         Log.d(TAG, "Could not load AdMark ad mode", error));
     }
 
-    private void applyAdmarkSubscription(@NonNull SwitchPreferenceCompat admarkEdges,
+    private void applyAdmarkSubscription(@NonNull ListPreference admarkMode,
+                                         @Nullable Preference admarkWindows,
                                          @Nullable AdmarkSubscriptionResult result,
                                          @Nullable String title, long feedId,
                                          boolean offerSuggestion) {
         if (result == null || !isAdded()) {
             return;
         }
-        admarkEdges.setChecked(result.isEdgesMode());
+        String mode = result.getAdMode() == null ? "full" : result.getAdMode();
+        admarkMode.setValue(mode);
+        if (admarkWindows != null) {
+            String summary = result.describeAnalysisWindows();
+            admarkWindows.setSummary(summary.isEmpty()
+                    ? getString(R.string.pref_admark_windows_empty)
+                    : summary);
+        }
         if (offerSuggestion && result.hasSuggestion() && result.getPodcastId() != null) {
             EventBus.getDefault().post(new AdmarkSuggestionEvent(
                     feedId, result.getPodcastId(), title, result.getSuggestion()));
         }
+    }
+
+    private void showAdmarkWindowsDialog() {
+        if (getContext() == null || feed == null) {
+            return;
+        }
+        Maybe.fromCallable(() -> AdmarkService.getInstance().fetchSubscription(feed.getId()))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(result -> {
+                    if (result == null || !isAdded()) {
+                        return;
+                    }
+                    String body = result.describeAnalysisWindows();
+                    if (body.isEmpty()) {
+                        body = getString(R.string.pref_admark_windows_empty);
+                    }
+                    new MaterialAlertDialogBuilder(getContext())
+                            .setTitle(R.string.pref_admark_windows_title)
+                            .setMessage(body)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .setNeutralButton(R.string.pref_admark_windows_reset, (dialog, which) ->
+                                    resetAdmarkWindows())
+                            .show();
+                }, error -> {
+                    Log.e(TAG, "Failed to load AdMark windows", error);
+                    Toast.makeText(getContext(), R.string.admark_edges_update_failed,
+                            Toast.LENGTH_LONG).show();
+                });
+    }
+
+    private void resetAdmarkWindows() {
+        Completable.fromAction(() -> AdmarkService.getInstance().resetAnalysisWindows(feed.getId()))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(() -> {
+                    EventBus.getDefault().post(new MessageEvent(
+                            getString(R.string.admark_edges_updated)));
+                    ListPreference admarkMode = findPreference(PREF_ADMARK_MODE);
+                    Preference admarkWindows = findPreference(PREF_ADMARK_WINDOWS);
+                    if (admarkMode != null) {
+                        refreshAdmarkModePreference(admarkMode, admarkWindows, false);
+                    }
+                }, error -> {
+                    Log.e(TAG, "Failed to reset AdMark windows", error);
+                    Toast.makeText(getContext(), R.string.admark_edges_update_failed,
+                            Toast.LENGTH_LONG).show();
+                });
     }
 }

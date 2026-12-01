@@ -707,11 +707,20 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         if (isFinishing() || event.suggestion == null) {
             return;
         }
-        String modeLabel = event.suggestion.isFull()
-                ? getString(R.string.admark_suggestion_mode_full)
-                : getString(R.string.admark_suggestion_mode_edges);
+        String modeLabel;
+        if (event.suggestion.isFull()) {
+            modeLabel = getString(R.string.admark_suggestion_mode_full);
+        } else if (event.suggestion.isWindows()) {
+            modeLabel = getString(R.string.admark_suggestion_mode_windows);
+        } else {
+            modeLabel = getString(R.string.admark_suggestion_mode_edges);
+        }
         String title = event.podcastTitle == null ? "" : event.podcastTitle;
         String reason = event.suggestion.getReason() == null ? "" : event.suggestion.getReason();
+        String windowSummary = event.suggestion.describeWindows();
+        if (!windowSummary.isEmpty()) {
+            reason = reason.isEmpty() ? windowSummary : reason + "\n\n" + windowSummary;
+        }
         String message = getString(R.string.admark_suggestion_message,
                 event.suggestion.getSampleSize(), title, modeLabel, reason);
         new MaterialAlertDialogBuilder(this)
