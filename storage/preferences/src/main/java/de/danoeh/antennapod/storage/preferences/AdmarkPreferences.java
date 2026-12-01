@@ -34,6 +34,8 @@ public abstract class AdmarkPreferences {
     private static final String KEY_MEDIA_SHA_PREFIX = "mediaSha.";
     private static final String KEY_INCLUDE_PREFIX = "include.";
     private static final String KEY_SCAN_PREFIX = "scan.";
+    /** Must not start with KEY_SCAN_PREFIX (getScanSummaryKeys matches by prefix). */
+    private static final String KEY_SCAN_ERROR_PREFIX = "admarkErr.";
     private static final String KEY_PENDING_FEED_IDS = "pendingProxyFeedIds";
     private static final String KEY_PROXY_STATUS = "proxyStatus";
     private static final String KEY_PROXY_STATUS_DETAIL = "proxyStatusDetail";
@@ -350,7 +352,29 @@ public abstract class AdmarkPreferences {
         if (!ready() || TextUtils.isEmpty(key)) {
             return;
         }
-        prefs.edit().remove(KEY_SCAN_PREFIX + key).apply();
+        prefs.edit().remove(KEY_SCAN_PREFIX + key).remove(KEY_SCAN_ERROR_PREFIX + key).apply();
+    }
+
+    /** Technical error report of the last failed scan ("short\n\ndetails"). */
+    public static void putScanError(@NonNull String key, @Nullable String error) {
+        if (!ready() || TextUtils.isEmpty(key)) {
+            return;
+        }
+        if (TextUtils.isEmpty(error)) {
+            prefs.edit().remove(KEY_SCAN_ERROR_PREFIX + key).apply();
+        } else {
+            prefs.edit().putString(KEY_SCAN_ERROR_PREFIX + key,
+                    error.length() > 8000 ? error.substring(0, 8000) : error).apply();
+        }
+    }
+
+    @Nullable
+    public static String getScanError(@Nullable String key) {
+        if (!ready() || TextUtils.isEmpty(key)) {
+            return null;
+        }
+        String value = prefs.getString(KEY_SCAN_ERROR_PREFIX + key, null);
+        return TextUtils.isEmpty(value) ? null : value;
     }
 
     /** Keys of all stored scan summaries, without the prefix. */
