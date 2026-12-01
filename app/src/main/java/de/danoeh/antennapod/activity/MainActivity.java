@@ -44,6 +44,8 @@ import de.danoeh.antennapod.event.FeedUpdateRunningEvent;
 import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.StreamingConfirmationEvent;
 import de.danoeh.antennapod.model.download.DownloadStatus;
+import de.danoeh.antennapod.net.admark.AdmarkService;
+import de.danoeh.antennapod.net.admark.AdmarkSuggestionEvent;
 import de.danoeh.antennapod.net.download.service.feed.FeedUpdateManagerImpl;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
@@ -83,6 +85,9 @@ import de.danoeh.antennapod.ui.screen.subscriptions.SubscriptionFragment;
 import de.danoeh.antennapod.ui.statistics.StatisticsFragment;
 import de.danoeh.antennapod.ui.common.BottomSheetBackPressedCallback;
 import org.apache.commons.lang3.ArrayUtils;
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.core.Completable;
+import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -694,6 +699,46 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         if (event.action != null) {
             snackbar.setAction(event.actionText, v -> event.action.accept(this));
         }
+    }
+
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onAdmarkSuggestion(AdmarkSuggestionEvent event) {
+        if (isFinishing() || event.suggestion == null) {
+            return;
+        }
+        String modeLabel = event.suggestion.isFull()
+                ? getString(R.string.admark_suggestion_mode_full)
+                : getString(R.string.admark_suggestion_mode_edges);
+        String title = event.podcastTitle == null ? "" : event.podcastTitle;
+        String reason = event.suggestion.getReason() == null ? "" : event.suggestion.getReason();
+        String message = getString(R.string.admark_suggestion_message,
+                event.suggestion.getSampleSize(), title, modeLabel, reason);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.admark_suggestion_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.admark_suggestion_accept, (dialog, which) ->
+                        decideAdmarkSuggestion(event, true))
+                .setNegativeButton(R.string.admark_suggestion_dismiss, (dialog, which) ->
+                        decideAdmarkSuggestion(event, false))
+                .show();
+    }
+
+    private void decideAdmarkSuggestion(AdmarkSuggestionEvent event, boolean accept) {
+        if (event.podcastId == null) {
+            return;
+        }
+        Completable.fromAction(() -> AdmarkService.getInstance()
+                        .decideAdModeSuggestion(event.feedId, event.podcastId, accept))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(() -> {
+                    if (accept) {
+                        EventBus.getDefault().post(new MessageEvent(
+                                getString(R.string.admark_edges_updated)));
+                    }
+                }, error -> EventBus.getDefault().post(new MessageEvent(
+                        getString(R.string.admark_edges_update_failed))));
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

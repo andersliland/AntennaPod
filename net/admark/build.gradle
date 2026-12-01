@@ -23,6 +23,7 @@ dependencies {
     implementation libs.appauth
     implementation libs.androidx.security.crypto
     implementation libs.commons.lang3
+    implementation libs.eventbus
     implementation libs.androidx.work.runtime
 
     testImplementation libs.junit
