@@ -11,6 +11,7 @@ public class AdmarkRevertPolicyTest {
         assertFalse(AdmarkRevertPolicy.shouldRevert(0));
         assertFalse(AdmarkRevertPolicy.shouldRevert(1));
         assertFalse(AdmarkRevertPolicy.shouldRevert(2));
+        assertFalse(AdmarkRevertPolicy.shouldRevert(2, false));
     }
 
     @Test
@@ -18,5 +19,11 @@ public class AdmarkRevertPolicyTest {
         assertTrue(AdmarkRevertPolicy.shouldRevert(3));
         assertTrue(AdmarkRevertPolicy.shouldRevert(4));
         assertTrue(AdmarkRevertPolicy.shouldRevert(50));
+    }
+
+    @Test
+    public void unreachableHostRevertsImmediately() {
+        assertTrue(AdmarkRevertPolicy.shouldRevert(1, true));
+        assertTrue(AdmarkRevertPolicy.shouldRevert(0, true));
     }
 }
