@@ -13,6 +13,13 @@
             android:summary="@string/pref_admark_include_sum"
             android:title="@string/pref_admark_include_title" />
 
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:dependency="admarkInclude"
+            android:key="admarkEdgesMode"
+            android:summary="@string/pref_admark_edges_sum"
+            android:title="@string/pref_admark_edges_title" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

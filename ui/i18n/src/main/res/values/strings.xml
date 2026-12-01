@@ -486,6 +486,20 @@
     <string name="pref_admark_reconcile_started">Reconciling in the background…</string>
     <string name="pref_admark_include_title">Include in admark</string>
     <string name="pref_admark_include_sum">Register this podcast and analyze its episodes</string>
+    <string name="pref_admark_edges_title">Fast analysis (start and end only)</string>
+    <string name="pref_admark_edges_sum">Analyse only the first and last 10 minutes. Mid-episode ads will be missed.</string>
+    <string name="admark_suggestion_title">Change how AdMark analyses this show?</string>
+    <string name="admark_suggestion_message">AdMark has analysed %1$d episodes of %2$s and recommends: %3$s.
+
+%4$s
+
+This will not change automatically. You can switch it back in podcast settings.</string>
+    <string name="admark_suggestion_mode_edges">analyse only the start and end of episodes</string>
+    <string name="admark_suggestion_mode_full">analyse the whole episode</string>
+    <string name="admark_suggestion_accept">Use this setting</string>
+    <string name="admark_suggestion_dismiss">Not now</string>
+    <string name="admark_edges_updated">AdMark analysis mode updated</string>
+    <string name="admark_edges_update_failed">Could not update AdMark analysis mode</string>
     <string name="admark_badge">Admark</string>
     <string name="admark_detail_ready">%1$s · Ready to listen · %2$s · %3$s</string>
     <string name="admark_detail_failed">%1$s · Analysis failed · Tap for details</string>

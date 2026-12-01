@@ -36,6 +36,9 @@ import de.danoeh.antennapod.model.feed.FeedFilter;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
 import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.net.admark.AdmarkService;
+import de.danoeh.antennapod.net.admark.AdmarkSubscriptionResult;
+import de.danoeh.antennapod.net.admark.AdmarkSuggestionEvent;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
@@ -75,6 +78,7 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
     private static final String PREF_RECONNECT_LOCAL_FOLDER = "reconnectLocalFolder";
     private static final String PREF_ADMARK_CATEGORY = "admarkCategory";
     private static final String PREF_ADMARK_INCLUDE = "admarkInclude";
+    private static final String PREF_ADMARK_EDGES = "admarkEdgesMode";
 
     private Feed feed;
     private Disposable disposable;
@@ -292,13 +296,43 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
         });
         // FORK: admark
         SwitchPreferenceCompat admarkInclude = findPreference(PREF_ADMARK_INCLUDE);
+        SwitchPreferenceCompat admarkEdges = findPreference(PREF_ADMARK_EDGES);
         admarkInclude.setChecked(AdmarkPreferences.isFeedIncluded(feed.getId()));
         admarkInclude.setOnPreferenceChangeListener((preference, newValue) -> {
             boolean checked = Boolean.TRUE.equals(newValue);
             AdmarkIntegration.setFeedIncluded(feed, checked);
             admarkInclude.setChecked(checked);
+            if (admarkEdges != null) {
+                admarkEdges.setEnabled(checked);
+                if (checked) {
+                    refreshAdmarkEdgesPreference(admarkEdges, true);
+                }
+            }
             return false;
         });
+        if (admarkEdges != null) {
+            admarkEdges.setEnabled(AdmarkPreferences.isFeedIncluded(feed.getId()));
+            admarkEdges.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean checked = Boolean.TRUE.equals(newValue);
+                Completable.fromAction(() -> AdmarkService.getInstance()
+                                .setAdMode(feed.getId(), checked ? "edges" : "full"))
+                        .subscribeOn(Schedulers.io())
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(() -> {
+                            admarkEdges.setChecked(checked);
+                            EventBus.getDefault().post(new MessageEvent(
+                                    getString(R.string.admark_edges_updated)));
+                        }, error -> {
+                            Log.e(TAG, "Failed to update AdMark ad mode", error);
+                            Toast.makeText(getContext(), R.string.admark_edges_update_failed,
+                                    Toast.LENGTH_LONG).show();
+                        });
+                return false;
+            });
+            if (AdmarkPreferences.isFeedIncluded(feed.getId())) {
+                refreshAdmarkEdgesPreference(admarkEdges, true);
+            }
+        }
         findPreference(PREF_EDIT_FEED_URL).setOnPreferenceClickListener(preference -> {
             new EditUrlSettingsDialog(getActivity(), feed) {
                 @Override
@@ -462,5 +496,31 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
                 .setNegativeButton(R.string.cancel_label, null)
                 .show();
         return true;
+    }
+
+    private void refreshAdmarkEdgesPreference(@NonNull SwitchPreferenceCompat admarkEdges,
+                                              boolean offerSuggestion) {
+        final long feedId = feed.getId();
+        final String title = feed.getTitle();
+        Maybe.fromCallable(() -> AdmarkService.getInstance().fetchSubscription(feedId))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(result -> applyAdmarkSubscription(admarkEdges, result, title,
+                        feedId, offerSuggestion), error ->
+                        Log.d(TAG, "Could not load AdMark ad mode", error));
+    }
+
+    private void applyAdmarkSubscription(@NonNull SwitchPreferenceCompat admarkEdges,
+                                         @Nullable AdmarkSubscriptionResult result,
+                                         @Nullable String title, long feedId,
+                                         boolean offerSuggestion) {
+        if (result == null || !isAdded()) {
+            return;
+        }
+        admarkEdges.setChecked(result.isEdgesMode());
+        if (offerSuggestion && result.hasSuggestion() && result.getPodcastId() != null) {
+            EventBus.getDefault().post(new AdmarkSuggestionEvent(
+                    feedId, result.getPodcastId(), title, result.getSuggestion()));
+        }
     }
 }

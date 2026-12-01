@@ -18,6 +18,7 @@ import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 
 import okhttp3.HttpUrl;
+import org.greenrobot.eventbus.EventBus;
 import org.json.JSONException;
 
 import java.io.File;
@@ -50,6 +51,8 @@ public final class AdmarkService {
     private final Map<String, List<AdmarkScanSummary.Listener>> scanListeners = new HashMap<>();
     private final Map<String, Long> scanAttempts = new ConcurrentHashMap<>();
     private final Set<String> autoEnqueueInFlight =
+            Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private final Set<String> offeredSuggestions =
             Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Object proxyLock = new Object();
     private Context appContext;
@@ -677,6 +680,9 @@ public final class AdmarkService {
             persistScan(key, marks);
             scanAttempts.remove(key);
             dispatch(listener, withServerError(item, key, summaryFor(item, marks), marks));
+            if (marks.getStatus() == AdmarkEpisodeMarks.Status.READY) {
+                maybeOfferSuggestion(item.getFeed());
+            }
         });
     }
 
@@ -1013,4 +1019,55 @@ public final class AdmarkService {
         }
         return "item-" + item.getId();
     }
+    @Nullable
+    public AdmarkSubscriptionResult fetchSubscription(long feedId) throws IOException {
+        String podcastId = AdmarkPreferences.getPodcastId(feedId);
+        if (TextUtils.isEmpty(podcastId)) {
+            return null;
+        }
+        return client.fetchSubscription(podcastId);
+    }
+
+    @NonNull
+    public AdmarkSubscriptionResult setAdMode(long feedId, @NonNull String adMode) throws IOException, JSONException {
+        String podcastId = AdmarkPreferences.getPodcastId(feedId);
+        if (TextUtils.isEmpty(podcastId)) {
+            throw new IOException("Podcast is not registered with AdMark");
+        }
+        return client.patchAdMode(podcastId, adMode, 0);
+    }
+
+    @NonNull
+    public AdmarkSubscriptionResult decideAdModeSuggestion(long feedId, @NonNull String podcastId, boolean accept)
+            throws IOException, JSONException {
+        AdmarkSubscriptionResult result = client.decideAdModeSuggestion(podcastId, accept);
+        offeredSuggestions.remove(podcastId);
+        return result;
+    }
+
+    public void maybeOfferSuggestion(@Nullable Feed feed) {
+        if (feed == null) {
+            return;
+        }
+        try {
+            AdmarkSubscriptionResult result = fetchSubscription(feed.getId());
+            postSuggestionIfNeeded(feed.getId(), feed.getTitle(), result);
+        } catch (IOException e) {
+            Log.d(TAG, "Could not load AdMark suggestion");
+        }
+    }
+
+    public void postSuggestionIfNeeded(long feedId, @Nullable String title,
+                                       @Nullable AdmarkSubscriptionResult result) {
+        if (result == null || !result.hasSuggestion() || TextUtils.isEmpty(result.getPodcastId())) {
+            return;
+        }
+        String podcastId = result.getPodcastId();
+        if (!offeredSuggestions.add(podcastId)) {
+            return;
+        }
+        EventBus.getDefault().post(new AdmarkSuggestionEvent(
+                feedId, podcastId, title, result.getSuggestion()));
+    }
+
 }
