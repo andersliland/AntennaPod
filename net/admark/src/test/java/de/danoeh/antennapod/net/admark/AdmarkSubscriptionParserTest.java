@@ -83,4 +83,45 @@ public class AdmarkSubscriptionParserTest {
         assertNull(result.getSuggestion());
         assertFalse(result.isEdgesMode());
     }
+
+    @Test
+    public void parseWindowsModeAndSuggestion() throws Exception {
+        String json = "{"
+                + "\"id\":\"a1b2c3d4\","
+                + "\"feed_url\":\"https://feeds.megaphone.fm/history102\","
+                + "\"ad_mode\":\"full\","
+                + "\"analysis_windows_source\":\"learned\","
+                + "\"analysis_windows\":["
+                + "{\"anchor\":\"start\",\"center\":0,\"half_width_seconds\":600,\"label\":\"pre-roll\",\"enabled\":true},"
+                + "{\"anchor\":\"fraction\",\"center\":0.33,\"half_width_seconds\":90,\"label\":\"mid-roll ~33%\",\"enabled\":true},"
+                + "{\"anchor\":\"end\",\"center\":0,\"half_width_seconds\":600,\"label\":\"post-roll\",\"enabled\":true}"
+                + "],"
+                + "\"suggestion\":{"
+                + "\"ad_mode\":\"windows\","
+                + "\"edge_window_seconds\":600,"
+                + "\"confidence\":0.85,"
+                + "\"reason\":\"The last 8 full analyses show 1 stable mid-episode ad position\","
+                + "\"sample_size\":8,"
+                + "\"windows\":["
+                + "{\"anchor\":\"start\",\"center\":0,\"half_width_seconds\":600,\"label\":\"pre-roll\"},"
+                + "{\"anchor\":\"fraction\",\"center\":0.33,\"half_width_seconds\":90,\"label\":\"mid-roll ~33%\"},"
+                + "{\"anchor\":\"end\",\"center\":0,\"half_width_seconds\":600,\"label\":\"post-roll\"}"
+                + "]"
+                + "}"
+                + "}";
+        AdmarkSubscriptionResult result = AdmarkResponseParser.parseSubscription(json);
+        assertEquals("full", result.getAdMode());
+        assertFalse(result.isEdgesMode());
+        assertFalse(result.isWindowsMode());
+        assertEquals("learned", result.getAnalysisWindowsSource());
+        assertEquals(3, result.getAnalysisWindows().size());
+        assertEquals("mid-roll ~33%", result.getAnalysisWindows().get(1).getLabel());
+        assertTrue(result.hasSuggestion());
+        AdmarkAdModeSuggestion suggestion = result.getSuggestion();
+        assertNotNull(suggestion);
+        assertTrue(suggestion.isWindows());
+        assertEquals(0.85, suggestion.getConfidence(), 0.0001);
+        assertEquals(3, suggestion.getWindows().size());
+        assertTrue(suggestion.describeWindows().contains("mid-roll ~33%"));
+    }
 }

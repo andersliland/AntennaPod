@@ -1039,6 +1039,15 @@ public final class AdmarkService {
     }
 
     @NonNull
+    public AdmarkSubscriptionResult resetAnalysisWindows(long feedId) throws IOException, JSONException {
+        String podcastId = AdmarkPreferences.getPodcastId(feedId);
+        if (TextUtils.isEmpty(podcastId)) {
+            throw new IOException("Podcast is not registered with AdMark");
+        }
+        return client.resetAnalysisWindows(podcastId);
+    }
+
+    @NonNull
     public AdmarkSubscriptionResult decideAdModeSuggestion(long feedId, @NonNull String podcastId, boolean accept)
             throws IOException, JSONException {
         AdmarkSubscriptionResult result = client.decideAdModeSuggestion(podcastId, accept);
