@@ -6,6 +6,8 @@ import org.robolectric.RobolectricTestRunner;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -36,5 +38,49 @@ public class AdmarkSubscriptionParserTest {
     public void parseSubscriptionEmpty() throws Exception {
         AdmarkSubscriptionResult result = AdmarkResponseParser.parseSubscription("");
         assertFalse(result.hasProxiedFeedUrl());
+        assertEquals("full", result.getAdMode());
+        assertFalse(result.hasSuggestion());
+    }
+
+    @Test
+    public void parseEdgesModeAndSuggestion() throws Exception {
+        String json = "{"
+                + "\"id\":\"a1b2c3d4\","
+                + "\"feed_url\":\"https://feeds.megaphone.fm/history102\","
+                + "\"ad_mode\":\"edges\","
+                + "\"edge_window_seconds\":720,"
+                + "\"access_token\":\"tok-xyz\","
+                + "\"proxied_feed_url\":\"https://admark.liland.xyz/feeds/a1b2c3d4.xml?token=tok-xyz\","
+                + "\"suggestion\":{"
+                + "\"ad_mode\":\"full\","
+                + "\"edge_window_seconds\":600,"
+                + "\"confidence\":0.85,"
+                + "\"reason\":\"A mid-roll ad was found outside the start and end windows\","
+                + "\"sample_size\":8"
+                + "}"
+                + "}";
+        AdmarkSubscriptionResult result = AdmarkResponseParser.parseSubscription(json);
+        assertTrue(result.isEdgesMode());
+        assertEquals(720, result.getEdgeWindowSeconds());
+        assertTrue(result.hasSuggestion());
+        AdmarkAdModeSuggestion suggestion = result.getSuggestion();
+        assertNotNull(suggestion);
+        assertTrue(suggestion.isFull());
+        assertEquals(0.85, suggestion.getConfidence(), 0.0001);
+        assertEquals(8, suggestion.getSampleSize());
+        assertEquals("A mid-roll ad was found outside the start and end windows", suggestion.getReason());
+    }
+
+    @Test
+    public void parseLegacySubscriptionDefaultsToFull() throws Exception {
+        String json = "{"
+                + "\"id\":\"a1b2c3d4\","
+                + "\"feed_url\":\"https://feeds.megaphone.fm/history102\""
+                + "}";
+        AdmarkSubscriptionResult result = AdmarkResponseParser.parseSubscription(json);
+        assertEquals("full", result.getAdMode());
+        assertEquals(600, result.getEdgeWindowSeconds());
+        assertNull(result.getSuggestion());
+        assertFalse(result.isEdgesMode());
     }
 }

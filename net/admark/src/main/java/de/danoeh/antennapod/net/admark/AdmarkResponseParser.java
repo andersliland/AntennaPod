@@ -5,6 +5,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +59,26 @@ public final class AdmarkResponseParser {
         String proxied = firstString(root, AdmarkApiPaths.JSON_PROXIED_FEED_URL, "proxiedFeedUrl");
         String feedUrl = firstString(root, AdmarkApiPaths.JSON_FEED_URL, "original_feed_url", "originalFeedUrl");
         String accessToken = firstString(root, AdmarkApiPaths.JSON_ACCESS_TOKEN, "accessToken");
-        return new AdmarkSubscriptionResult(id, proxied, feedUrl, accessToken);
+        String adMode = firstString(root, AdmarkApiPaths.JSON_AD_MODE, "adMode");
+        int window = root.optInt(AdmarkApiPaths.JSON_EDGE_WINDOW_SECONDS, 600);
+        AdmarkAdModeSuggestion suggestion = parseSuggestion(root.optJSONObject(AdmarkApiPaths.JSON_SUGGESTION));
+        return new AdmarkSubscriptionResult(id, proxied, feedUrl, accessToken, adMode, window, suggestion);
+    }
+
+    @Nullable
+    public static AdmarkAdModeSuggestion parseSuggestion(JSONObject object) {
+        if (object == null) {
+            return null;
+        }
+        String mode = firstString(object, AdmarkApiPaths.JSON_AD_MODE, "adMode");
+        if (mode == null || mode.isEmpty()) {
+            return null;
+        }
+        int window = object.optInt(AdmarkApiPaths.JSON_EDGE_WINDOW_SECONDS, 600);
+        double confidence = object.optDouble(AdmarkApiPaths.JSON_CONFIDENCE, 0);
+        String reason = firstString(object, AdmarkApiPaths.JSON_REASON);
+        int sample = object.optInt(AdmarkApiPaths.JSON_SAMPLE_SIZE, 0);
+        return new AdmarkAdModeSuggestion(mode, window, confidence, reason, sample);
     }
 
     public static AdmarkEpisodeMarks parse(String body) throws JSONException {

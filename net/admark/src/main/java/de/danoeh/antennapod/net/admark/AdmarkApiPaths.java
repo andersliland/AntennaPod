@@ -21,6 +21,16 @@ public final class AdmarkApiPaths {
     public static final String JSON_PROXIED_FEED_URL = "proxied_feed_url";
     public static final String JSON_ACCESS_TOKEN = "access_token";
     public static final String JSON_AUDIO_SHA256 = "audio_sha256";
+    public static final String JSON_AD_MODE = "ad_mode";
+    public static final String JSON_EDGE_WINDOW_SECONDS = "edge_window_seconds";
+    public static final String JSON_SUGGESTION = "suggestion";
+    public static final String JSON_CONFIDENCE = "confidence";
+    public static final String JSON_REASON = "reason";
+    public static final String JSON_SAMPLE_SIZE = "sample_size";
+    public static final String BODY_DECISION = "decision";
+    public static final String DECISION_ACCEPT = "accept";
+    public static final String DECISION_DISMISS = "dismiss";
+    public static final String SUGGESTION_PATH_SUFFIX = "/ad-mode-suggestion";
 
     public static final String AUTH_HEADER = "X-Alto-Token";
     public static final String AUDIO_SHA256_HEADER = "X-Admark-Audio-SHA256";

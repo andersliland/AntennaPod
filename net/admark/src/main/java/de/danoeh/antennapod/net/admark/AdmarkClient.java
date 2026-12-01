@@ -399,9 +399,95 @@ public class AdmarkClient {
         }
         if (TextUtils.isEmpty(result.getFeedUrl())) {
             return new AdmarkSubscriptionResult(result.getId(), result.getProxiedFeedUrl(),
-                    feedUrl, result.getAccessToken());
+                    feedUrl, result.getAccessToken(), result.getAdMode(),
+                    result.getEdgeWindowSeconds(), result.getSuggestion());
         }
         return result;
+    }
+
+    @Nullable
+    public AdmarkSubscriptionResult fetchSubscription(@Nullable String podcastId) throws IOException {
+        String base = AdmarkPreferences.getBaseUrl();
+        if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
+            return null;
+        }
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId);
+        if (url == null) {
+            return null;
+        }
+        Request.Builder builder = new Request.Builder().url(url).get();
+        addAuth(builder);
+        Result r = execute(builder, true);
+        if (r.code == 404) {
+            return null;
+        }
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        try {
+            return AdmarkResponseParser.parseSubscription(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
+        }
+    }
+
+    @NonNull
+    public AdmarkSubscriptionResult patchAdMode(@NonNull String podcastId, @NonNull String adMode,
+                                                int edgeWindowSeconds) throws IOException, JSONException {
+        String base = AdmarkPreferences.getBaseUrl();
+        if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
+            throw new IOException("Missing AdMark base URL or podcast id");
+        }
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId);
+        if (url == null) {
+            throw new IOException("Invalid AdMark subscription URL");
+        }
+        JSONObject payload = new JSONObject();
+        payload.put(AdmarkApiPaths.JSON_AD_MODE, adMode);
+        if (edgeWindowSeconds > 0) {
+            payload.put(AdmarkApiPaths.JSON_EDGE_WINDOW_SECONDS, edgeWindowSeconds);
+        }
+        RequestBody requestBody = RequestBody.create(payload.toString(), JSON);
+        Request.Builder builder = new Request.Builder().url(url).patch(requestBody);
+        addAuth(builder);
+        Result r = execute(builder, false);
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        try {
+            return AdmarkResponseParser.parseSubscription(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
+        }
+    }
+
+    @NonNull
+    public AdmarkSubscriptionResult decideAdModeSuggestion(@NonNull String podcastId, boolean accept)
+            throws IOException, JSONException {
+        String base = AdmarkPreferences.getBaseUrl();
+        if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
+            throw new IOException("Missing AdMark base URL or podcast id");
+        }
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId
+                + AdmarkApiPaths.SUGGESTION_PATH_SUFFIX);
+        if (url == null) {
+            throw new IOException("Invalid AdMark suggestion URL");
+        }
+        JSONObject payload = new JSONObject();
+        payload.put(AdmarkApiPaths.BODY_DECISION,
+                accept ? AdmarkApiPaths.DECISION_ACCEPT : AdmarkApiPaths.DECISION_DISMISS);
+        RequestBody requestBody = RequestBody.create(payload.toString(), JSON);
+        Request.Builder builder = new Request.Builder().url(url).post(requestBody);
+        addAuth(builder);
+        Result r = execute(builder, false);
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        try {
+            return AdmarkResponseParser.parseSubscription(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
+        }
     }
 
     @Nullable
