@@ -30,7 +30,12 @@ public final class AdmarkApiPaths {
     public static final String BODY_DECISION = "decision";
     public static final String DECISION_ACCEPT = "accept";
     public static final String DECISION_DISMISS = "dismiss";
+    public static final String JSON_ANALYSIS_WINDOWS = "analysis_windows";
+    public static final String JSON_ANALYSIS_WINDOWS_SOURCE = "analysis_windows_source";
+    public static final String JSON_WINDOWS = "windows";
     public static final String SUGGESTION_PATH_SUFFIX = "/ad-mode-suggestion";
+    public static final String WINDOWS_PATH_SUFFIX = "/analysis-windows";
+    public static final String WINDOWS_RESET_PATH_SUFFIX = "/analysis-windows/reset";
 
     public static final String AUTH_HEADER = "X-Alto-Token";
     public static final String AUDIO_SHA256_HEADER = "X-Admark-Audio-SHA256";

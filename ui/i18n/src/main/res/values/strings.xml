@@ -488,6 +488,22 @@
     <string name="pref_admark_include_sum">Register this podcast and analyze its episodes</string>
     <string name="pref_admark_edges_title">Fast analysis (start and end only)</string>
     <string name="pref_admark_edges_sum">Analyse only the first and last 10 minutes. Mid-episode ads will be missed.</string>
+    <string name="pref_admark_mode_title">Analysis mode</string>
+    <string name="pref_admark_mode_sum">Full episode, fast start/end, or learned mid-episode windows. AdMark never switches automatically.</string>
+    <string name="pref_admark_windows_title">Learned ad windows</string>
+    <string name="pref_admark_windows_sum">Positions AdMark will transcribe when this show uses learned windows.</string>
+    <string name="pref_admark_windows_empty">No learned mid-episode windows yet.</string>
+    <string name="pref_admark_windows_reset">Reset to learned</string>
+    <string-array name="admark_ad_mode_entries">
+        <item>Full episode</item>
+        <item>Fast (start and end only)</item>
+        <item>Learned mid-episode windows</item>
+    </string-array>
+    <string-array name="admark_ad_mode_values">
+        <item>full</item>
+        <item>edges</item>
+        <item>windows</item>
+    </string-array>
     <string name="admark_suggestion_title">Change how AdMark analyses this show?</string>
     <string name="admark_suggestion_message">AdMark has analysed %1$d episodes of %2$s and recommends: %3$s.
 
@@ -496,6 +512,7 @@
 This will not change automatically. You can switch it back in podcast settings.</string>
     <string name="admark_suggestion_mode_edges">analyse only the start and end of episodes</string>
     <string name="admark_suggestion_mode_full">analyse the whole episode</string>
+    <string name="admark_suggestion_mode_windows">analyse learned mid-episode ad windows</string>
     <string name="admark_suggestion_accept">Use this setting</string>
     <string name="admark_suggestion_dismiss">Not now</string>
     <string name="admark_edges_updated">AdMark analysis mode updated</string>
