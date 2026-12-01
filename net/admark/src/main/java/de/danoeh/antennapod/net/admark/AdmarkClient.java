@@ -52,7 +52,7 @@ public class AdmarkClient {
         final int attempts;
 
         Result(String method, String url, int code, String body, String contentType, String requestId,
-               String serverVersion, long durationMs, int attempts) {
+                String serverVersion, long durationMs, int attempts) {
             this.method = method;
             this.url = url;
             this.code = code;

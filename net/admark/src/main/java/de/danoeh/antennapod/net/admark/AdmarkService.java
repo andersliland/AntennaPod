@@ -470,8 +470,8 @@ public final class AdmarkService {
         if (marks.getStatus() != AdmarkEpisodeMarks.Status.FAILED) {
             return null;
         }
-        String code = marks.getErrorCode();
-        String shortReason = "Server: " + (code != null ? code
+        final String code = marks.getErrorCode();
+        final String shortReason = "Server: " + (code != null ? code
                 : marks.getErrorMessage() != null ? marks.getErrorMessage() : "analysis failed");
         StringBuilder details = new StringBuilder("AdMark analysis failed on the server\n");
         appendEpisode(details, item);
