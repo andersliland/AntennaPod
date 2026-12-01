@@ -49,7 +49,8 @@ public final class AdmarkService {
     private final ExecutorService scanExecutor = Executors.newFixedThreadPool(2);
     private final Map<String, List<AdmarkScanSummary.Listener>> scanListeners = new HashMap<>();
     private final Map<String, Long> scanAttempts = new ConcurrentHashMap<>();
-    private final Set<String> autoEnqueueInFlight = ConcurrentHashMap.newKeySet();
+    private final Set<String> autoEnqueueInFlight =
+            Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Object proxyLock = new Object();
     private Context appContext;
 
