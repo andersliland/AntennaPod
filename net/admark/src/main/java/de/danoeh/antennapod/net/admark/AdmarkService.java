@@ -241,16 +241,32 @@ public final class AdmarkService {
     }
 
     public void onFeedRefreshFailed(@Nullable Feed feed) {
-        if (feed == null || !AdmarkPreferences.isEnabled() || !AdmarkPreferences.isProxied(feed.getId())) {
-            return;
+        onFeedRefreshFailed(feed, false);
+    }
+
+    /**
+     * Records a proxied-feed refresh failure. Reverts to the original URL after
+     * several consecutive failures, or immediately when the proxy host itself
+     * is unreachable. Returns true when the feed was reverted and a refresh
+     * against the original URL should be attempted.
+     */
+    public boolean onFeedRefreshFailed(@Nullable Feed feed, boolean hostUnreachable) {
+        if (feed == null || !AdmarkPreferences.isProxied(feed.getId())) {
+            return false;
         }
         int failures = AdmarkPreferences.getRefreshFailureCount(feed.getId()) + 1;
         AdmarkPreferences.setRefreshFailureCount(feed.getId(), failures);
-        if (!AdmarkRevertPolicy.shouldRevert(failures)) {
+        if (!AdmarkRevertPolicy.shouldRevert(failures, hostUnreachable)) {
             Log.d(TAG, "refresh failed " + failures + "x; keeping proxied feed");
-            return;
+            return false;
         }
-        executor.execute(() -> revertToOriginal(feed.getId(), feed.getDownloadUrl(), true));
+        revertToOriginal(feed.getId(), feed.getDownloadUrl(), true);
+        String original = AdmarkPreferences.getOriginalFeedUrl(feed.getId());
+        if (!TextUtils.isEmpty(original)) {
+            feed.setDownloadUrl(original);
+            return true;
+        }
+        return false;
     }
 
     public void onFeedRefreshed(@Nullable Feed feed) {
