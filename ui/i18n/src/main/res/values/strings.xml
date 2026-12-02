@@ -486,8 +486,8 @@
     <string name="pref_admark_reconcile_started">Reconciling in the background…</string>
     <string name="pref_admark_include_title">Analyze with AdMark</string>
     <string name="pref_admark_include_sum">Automatically analyze episodes published after you enable this. Older episodes stay manual. Existing skip marks still apply.</string>
-    <string name="pref_admark_edges_title">Fast analysis (start and end only)</string>
-    <string name="pref_admark_edges_sum">Analyse only the first and last 10 minutes. Mid-episode ads will be missed.</string>
+    <string name="pref_admark_edges_title" tools:ignore="UnusedResources">Fast analysis (start and end only)</string>
+    <string name="pref_admark_edges_sum" tools:ignore="UnusedResources">Analyse only the first and last 10 minutes. Mid-episode ads will be missed.</string>
     <string name="pref_admark_mode_title">Analysis mode</string>
     <string name="pref_admark_mode_sum">Full episode, fast start/end, or learned mid-episode windows. AdMark never switches automatically.</string>
     <string name="pref_admark_windows_title">Learned ad windows</string>
