@@ -11,6 +11,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.net.common.AntennapodHttpClient;
+import de.danoeh.antennapod.net.telemetry.Telemetry;
 import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
@@ -151,6 +152,7 @@ public class AdmarkClient {
                 }
             } catch (AdmarkHttpException e) {
                 Log.e(TAG, e.getDetails());
+                reportTelemetry(e);
                 throw e;
             } catch (IOException e) {
                 long duration = SystemClock.elapsedRealtime() - started;
@@ -169,6 +171,7 @@ public class AdmarkClient {
                         .requestId(requestId).serverMessage(lastReason)
                         .durationMs(duration).attempts(attempt).build(e);
                 Log.e(TAG, wrapped.getDetails());
+                reportTelemetry(wrapped);
                 throw wrapped;
             }
         }
@@ -204,6 +207,11 @@ public class AdmarkClient {
         return source.getBuffer().clone().readUtf8(size);
     }
 
+    private static void reportTelemetry(AdmarkHttpException e) {
+        Telemetry.reportAdmarkError(e.getKind().name(), e.getStatus(), e.getServerCode(), e.getDurationMs(),
+                e.getAttempts());
+    }
+
     /** Builds a detailed exception for a non-success JSON response. */
     static AdmarkHttpException httpError(Result r) {
         String code = null;
@@ -232,6 +240,7 @@ public class AdmarkClient {
                 .contentType(r.contentType).body(r.body).serverVersion(r.serverVersion)
                 .durationMs(r.durationMs).attempts(r.attempts).build();
         Log.e(TAG, e.getDetails());
+        reportTelemetry(e);
         return e;
     }
 
@@ -243,6 +252,7 @@ public class AdmarkClient {
                 .serverVersion(r.serverVersion).serverMessage("Malformed JSON response")
                 .durationMs(r.durationMs).attempts(r.attempts).build(cause);
         Log.e(TAG, e.getDetails());
+        reportTelemetry(e);
         return e;
     }
 
