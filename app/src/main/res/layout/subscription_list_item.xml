@@ -50,7 +50,6 @@
                 android:textColor="#fff"
                 tools:text="@sample/episodes.json/data/title" />
 
-
             <TextView
                 android:id="@+id/admarkCoverBadge"
                 android:layout_width="wrap_content"
@@ -74,6 +73,7 @@
                 android:visibility="gone"
                 tools:text="● AdMark 4.4%"
                 tools:visibility="visible" />
+
         </RelativeLayout>
 
     </androidx.cardview.widget.CardView>
