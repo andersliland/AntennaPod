@@ -90,11 +90,8 @@ public final class AdmarkAuthPrompt {
             Log.w(TAG, "Cannot post sign-in notification: no Sign in with Alto activity");
             return;
         }
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            flags |= PendingIntent.FLAG_IMMUTABLE;
-        }
-        PendingIntent pending = PendingIntent.getActivity(context, NOTIFICATION_ID, intent, flags);
+        PendingIntent pending = PendingIntent.getActivity(context, NOTIFICATION_ID, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(context.getApplicationInfo().icon)
                 .setContentTitle("Sign in with Alto")
