@@ -154,6 +154,17 @@ public final class AdmarkIntegration {
         AdmarkService.getInstance().analyzeEpisode(item, listener);
     }
 
+    /** After a successful Alto sign-in, retry episodes that failed with an auth error. */
+    public static void retryPendingAuthFailures() {
+        AdmarkService.getInstance().retryPendingAuthFailures();
+    }
+
+    public static void queueAuthRetry(@NonNull FeedItem item) {
+        if (item.getId() > 0) {
+            de.danoeh.antennapod.storage.preferences.AdmarkPreferences.addPendingAuthItemId(item.getId());
+        }
+    }
+
     @NonNull
     public static List<AdmarkSkipRange> getPlaybackRanges(@Nullable FeedItem item) {
         return AdmarkService.getInstance().getPlaybackRanges(item);

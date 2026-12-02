@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -205,6 +206,23 @@ public final class AdmarkService {
             AdmarkProxyWorker.enqueueRetry(context);
         }
         return allOk;
+    }
+
+    /** Re-run lookups/analyses that failed because Alto sign-in was missing or expired. */
+    public void retryPendingAuthFailures() {
+        AdmarkAuthPrompt.cancelNotification();
+        Set<Long> pending = new HashSet<>(AdmarkPreferences.getPendingAuthItemIds());
+        if (pending.isEmpty()) {
+            return;
+        }
+        for (Long itemId : pending) {
+            FeedItem item = DBReader.getFeedItem(itemId);
+            AdmarkPreferences.removePendingAuthItemId(itemId);
+            if (item == null) {
+                continue;
+            }
+            analyzeEpisode(item, null);
+        }
     }
 
     public boolean retryPendingProxies(@NonNull Context context) {
@@ -595,6 +613,7 @@ public final class AdmarkService {
             } catch (Exception e) {
                 String[] failure = describeFailure("Lookup failed", item, e);
                 Log.e(TAG, "refreshStoredScan failed\n" + failure[1]);
+                AdmarkAuthPrompt.consider(e, item);
                 if (storedSummary == null || storedSummary.getStatus() != AdmarkScanSummary.Status.READY) {
                     storeError(key, failure[0], failure[1]);
                     summary = AdmarkScanSummary.failed(failure[0], failure[1]);
@@ -666,6 +685,7 @@ public final class AdmarkService {
             } catch (Exception e) {
                 String[] failure = describeFailure("Submit failed", item, e);
                 Log.e(TAG, "analyzeEpisode failed\n" + failure[1]);
+                AdmarkAuthPrompt.consider(e, item);
                 marks = AdmarkEpisodeMarks.failed();
                 cache.put(key, marks);
                 persistScan(key, marks);
@@ -714,6 +734,7 @@ public final class AdmarkService {
             return marks;
         } catch (Exception e) {
             Log.d(TAG, "getMarksForPlayback failed: " + e.getMessage());
+            AdmarkAuthPrompt.consider(e, item);
             return AdmarkEpisodeMarks.failed();
         }
     }

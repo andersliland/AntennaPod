@@ -100,6 +100,7 @@ public class AdmarkClient {
         String expectedHost = request.url().host();
         long started = SystemClock.elapsedRealtime();
         int attempt = 0;
+        boolean retriedAuth = false;
         String lastReason = null;
         while (true) {
             attempt++;
@@ -112,6 +113,15 @@ public class AdmarkClient {
                         response.header("Retry-After"), finalHost, expectedHost, body);
                 String rid = firstNonEmpty(response.header("X-Request-ID"), requestId);
                 long duration = SystemClock.elapsedRealtime() - started;
+                if (!retriedAuth && (response.code() == 401 || verdict == AdmarkColdStart.Verdict.AUTH_REDIRECT)) {
+                    retriedAuth = true;
+                    String refreshed = retryFreshToken();
+                    if (!TextUtils.isEmpty(refreshed)) {
+                        builder.header("Authorization", "Bearer " + refreshed);
+                        request = builder.build();
+                        continue;
+                    }
+                }
                 switch (verdict) {
                     case WAKING:
                         lastReason = "HTTP " + response.code() + " " + (contentType == null ? "" : contentType);
@@ -627,16 +637,42 @@ public class AdmarkClient {
     }
 
     private void addAuth(Request.Builder builder) throws IOException {
-        String token = AdmarkAuth.freshAccessToken();
+        String token;
+        try {
+            token = AdmarkAuth.freshAccessToken();
+        } catch (IOException e) {
+            if (AdmarkHttpException.isAuthProblem(e)) {
+                throw notSignedIn(e);
+            }
+            throw e;
+        }
         if (TextUtils.isEmpty(token)) {
-            AdmarkPreferences.setAuthError("Sign in with Alto to use Admark");
-            String authError = AdmarkPreferences.getAuthError();
-            throw new AdmarkHttpException.Builder(AdmarkHttpException.Kind.NOT_SIGNED_IN, "AUTH",
-                    String.valueOf(AdmarkPreferences.getBaseUrl()))
-                    .serverMessage("No Alto access token (Settings → admark → Sign in with Alto). Last auth error: "
-                            + authError)
-                    .build();
+            throw notSignedIn(null);
         }
         builder.header("Authorization", "Bearer " + token);
+    }
+
+    @Nullable
+    private static String retryFreshToken() {
+        try {
+            return AdmarkAuth.forceRefreshAccessToken();
+        } catch (IOException e) {
+            Log.w(TAG, "Forced Alto token refresh failed", e);
+            return null;
+        }
+    }
+
+    private static AdmarkHttpException notSignedIn(@Nullable Throwable cause) {
+        if (TextUtils.isEmpty(AdmarkPreferences.getAuthError())) {
+            AdmarkPreferences.setAuthError("Sign in with Alto to use Admark");
+        }
+        String authError = AdmarkPreferences.getAuthError();
+        AdmarkHttpException exception = new AdmarkHttpException.Builder(AdmarkHttpException.Kind.NOT_SIGNED_IN, "AUTH",
+                String.valueOf(AdmarkPreferences.getBaseUrl()))
+                .serverMessage("No Alto access token (Settings → admark → Sign in with Alto). Last auth error: "
+                        + authError)
+                .build(cause);
+        AdmarkAuthPrompt.consider(exception, null);
+        return exception;
     }
 }
