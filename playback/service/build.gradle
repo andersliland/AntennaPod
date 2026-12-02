@@ -20,6 +20,7 @@ dependencies {
     implementation project(':model')
     implementation project(':net:common')
     implementation project(':net:admark')
+    implementation project(':net:telemetry')
     implementation project(':net:sync:service-interface')
     implementation project(':playback:base')
     implementation project(':playback:cast')

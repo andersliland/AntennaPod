@@ -72,4 +72,32 @@ public class TelemetryPayloadsTest {
         assertNull(TelemetryConfig.parse("nope"));
         assertNull(TelemetryConfig.parse(null));
     }
+
+    @Test
+    public void parsesOpenPanelSettings() {
+        TelemetryConfig config = TelemetryConfig.parse("{\"observability\":{\"openpanelApiUrl\":"
+                + "\"https://openpanel.example/api/\",\"openpanelClientIdAntennapod\":\"cid\"}}");
+        assertNotNull(config);
+        assertTrue(config.hasOpenPanel());
+        assertEquals("https://openpanel.example/api/track", config.openpanelTrackUrl());
+        assertEquals("cid", config.openpanelClientId);
+        assertNull(TelemetryConfig.parse(CONFIG).openpanelTrackUrl());
+    }
+
+    @Test
+    public void openPanelTrackKeepsPathAndSanitizesFreeText() throws Exception {
+        JSONObject props = new JSONObject().put("__path", "app://antennapod/MainActivity")
+                .put("note", "see https://feeds.example.com/x").put("seconds", 30);
+        JSONObject body = TelemetryPayloads.openpanelTrack("3.13.0", 35, "screen_view", props, 0L);
+        assertEquals("track", body.getString("type"));
+        JSONObject payload = body.getJSONObject("payload");
+        assertEquals("screen_view", payload.getString("name"));
+        JSONObject out = payload.getJSONObject("properties");
+        assertEquals("app://antennapod/MainActivity", out.getString("__path"));
+        assertFalse(out.getString("note").contains("example"));
+        assertEquals(30, out.getInt("seconds"));
+        assertEquals("3.13.0", out.getString("app_version"));
+        assertEquals(35, out.getInt("sdk_int"));
+        assertFalse(payload.has("profileId"));
+    }
 }

@@ -48,6 +48,7 @@ import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.preferences.screen.synchronization.AuthenticationDialog;
 import de.danoeh.antennapod.ui.screen.feed.RenameFeedDialog;
+import de.danoeh.antennapod.net.telemetry.Telemetry;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.core.MaybeOnSubscribe;
@@ -324,6 +325,7 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
             }
             admarkMode.setOnPreferenceChangeListener((preference, newValue) -> {
                 String mode = String.valueOf(newValue);
+                Telemetry.track("admark_ad_mode_changed", "mode", mode); // FORK: telemetry
                 Completable.fromAction(() -> AdmarkService.getInstance().setAdMode(feed.getId(), mode))
                         .subscribeOn(Schedulers.io())
                         .observeOn(AndroidSchedulers.mainThread())

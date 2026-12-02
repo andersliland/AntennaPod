@@ -66,6 +66,13 @@
             android:summary="@string/pref_telemetry_sum"
             android:icon="@drawable/ic_bug" />
 
+    <SwitchPreferenceCompat
+            android:key="prefUsageStatsEnabled"
+            android:defaultValue="true"
+            android:title="@string/pref_usage_stats_title"
+            android:summary="@string/pref_usage_stats_sum"
+            android:icon="@drawable/ic_chart_box" />
+
     <PreferenceCategory
             android:key="project"
             android:title="@string/project_pref">
