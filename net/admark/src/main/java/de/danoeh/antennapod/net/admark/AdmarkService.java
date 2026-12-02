@@ -98,7 +98,7 @@ public final class AdmarkService {
     }
 
     public void enqueueAnalysisIfNeeded(@Nullable FeedItem item) {
-        if (!canTrack(item) || !AdmarkPreferences.isAutoEnqueueEnabled()) {
+        if (!canAutoAnalyze(item) || !AdmarkPreferences.isAutoEnqueueEnabled()) {
             return;
         }
         final String key = cacheKey(item);
@@ -124,7 +124,7 @@ public final class AdmarkService {
             return;
         }
         for (FeedItem item : items) {
-            if (item != null && item.isNew() && item.getMedia() != null) {
+            if (item != null) {
                 enqueueAnalysisIfNeeded(item);
             }
         }
@@ -405,9 +405,9 @@ public final class AdmarkService {
                     DBWriter.updateFeedDownloadURL(currentUrl, originalUrl).get();
                 }
                 try {
-                    client.unregisterSubscription(feedUrl, podcastId);
+                    client.registerSubscription(feedUrl, null, Boolean.FALSE, 0L);
                 } catch (Exception e) {
-                    Log.d(TAG, "unregister on exclude failed: " + e.getMessage());
+                    Log.d(TAG, "deactivate on exclude failed: " + e.getMessage());
                 }
             } catch (Exception e) {
                 reverted = false;
@@ -561,7 +561,7 @@ public final class AdmarkService {
     }
 
     public void refreshStoredScan(@NonNull FeedItem item, @Nullable AdmarkScanSummary.Listener listener) {
-        if (!canTrack(item)) {
+        if (!canLookup(item)) {
             dispatch(listener, null);
             return;
         }
@@ -635,7 +635,7 @@ public final class AdmarkService {
 
     @Nullable
     public String getCanonicalAudioUrl(@Nullable FeedItem item) {
-        if (!canTrack(item) || item.getFeed() == null || TextUtils.isEmpty(item.getItemIdentifier())) {
+        if (!canLookup(item) || item.getFeed() == null || TextUtils.isEmpty(item.getItemIdentifier())) {
             return null;
         }
         String base = AdmarkPreferences.getBaseUrl();
@@ -668,7 +668,7 @@ public final class AdmarkService {
     }
 
     public void analyzeEpisode(@NonNull FeedItem item, @Nullable AdmarkScanSummary.Listener listener) {
-        if (!canTrack(item)) {
+        if (!canLookup(item)) {
             dispatch(listener, null);
             return;
         }
@@ -708,7 +708,7 @@ public final class AdmarkService {
 
     @NonNull
     public List<AdmarkSkipRange> getPlaybackRanges(@Nullable FeedItem item) {
-        if (!canTrack(item)) {
+        if (!canLookup(item)) {
             return Collections.emptyList();
         }
         List<AdmarkSkipRange> ranges = playbackRanges.get(item.getId());
@@ -717,12 +717,12 @@ public final class AdmarkService {
 
     @NonNull
     public AdmarkEpisodeMarks getMarksForPlayback(@NonNull FeedItem item) {
-        if (!canTrack(item)) {
+        if (!canLookup(item)) {
             return AdmarkEpisodeMarks.missing();
         }
         playbackRanges.remove(item.getId());
         try {
-            AdmarkEpisodeMarks marks = ensureMarksInternal(item, true, true);
+            AdmarkEpisodeMarks marks = ensureMarksInternal(item, canAutoAnalyze(item), true);
             if (marks.hasSkippableRanges() && !audioVerified(item, marks)) {
                 Log.d(TAG, "skip marks withheld: audio not verified");
                 return AdmarkEpisodeMarks.missing();
@@ -787,7 +787,9 @@ public final class AdmarkService {
             return true;
         }
         try {
-            AdmarkSubscriptionResult result = client.registerSubscription(original, title);
+            long since = AdmarkPreferences.getFeedIncludeSinceMillis(feedId);
+            AdmarkSubscriptionResult result = client.registerSubscription(
+                    original, title, Boolean.TRUE, since);
             if (!result.hasProxiedFeedUrl()) {
                 AdmarkPreferences.addPendingFeedId(feedId);
                 AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_ERROR,
@@ -945,14 +947,27 @@ public final class AdmarkService {
         }
     }
 
-    private static boolean canTrack(@Nullable FeedItem item) {
+    /** Existing skip markers / lookups work for any non-local episode. */
+    private static boolean canLookup(@Nullable FeedItem item) {
         if (item == null || item.getMedia() == null || !AdmarkPreferences.isEnabled()) {
             return false;
         }
-        if (item.getFeed() != null && item.getFeed().isLocalFeed()) {
+        return item.getFeed() == null || !item.getFeed().isLocalFeed();
+    }
+
+    /** New analysis is auto-queued only after the podcast is enabled, for later episodes. */
+    static boolean canAutoAnalyze(@Nullable FeedItem item) {
+        if (!canLookup(item)) {
             return false;
         }
-        return AdmarkPreferences.isFeedIncluded(item.getFeedId());
+        return AdmarkIncludePolicy.isEligibleForAutoAnalyze(
+                AdmarkPreferences.isFeedIncluded(item.getFeedId()),
+                AdmarkPreferences.getFeedIncludeSinceMillis(item.getFeedId()),
+                item.getPubDate());
+    }
+
+    private static boolean canTrack(@Nullable FeedItem item) {
+        return canLookup(item);
     }
 
     private static void dispatch(@Nullable AdmarkScanSummary.Listener listener,

@@ -382,6 +382,12 @@ public class AdmarkClient {
     @NonNull
     public AdmarkSubscriptionResult registerSubscription(@NonNull String feedUrl, @Nullable String podcastTitle)
             throws IOException, JSONException {
+        return registerSubscription(feedUrl, podcastTitle, null, 0L);
+    }
+
+    public AdmarkSubscriptionResult registerSubscription(@NonNull String feedUrl, @Nullable String podcastTitle,
+                                                         @Nullable Boolean active, long autoAnalyzeAfterMillis)
+            throws IOException, JSONException {
         String base = AdmarkPreferences.getBaseUrl();
         if (TextUtils.isEmpty(base) || TextUtils.isEmpty(feedUrl)) {
             return new AdmarkSubscriptionResult(null, null, feedUrl);
@@ -394,6 +400,13 @@ public class AdmarkClient {
         payload.put(AdmarkApiPaths.BODY_FEED_URL, feedUrl);
         if (!TextUtils.isEmpty(podcastTitle)) {
             payload.put(AdmarkApiPaths.BODY_PODCAST_TITLE, podcastTitle);
+        }
+        if (active != null) {
+            payload.put(AdmarkApiPaths.BODY_ACTIVE, active.booleanValue());
+        }
+        if (autoAnalyzeAfterMillis > 0L) {
+            payload.put(AdmarkApiPaths.BODY_AUTO_ANALYZE_AFTER,
+                    iso8601Utc(autoAnalyzeAfterMillis));
         }
         RequestBody requestBody = RequestBody.create(payload.toString(), JSON);
         Request.Builder builder = new Request.Builder().url(url).post(requestBody);
@@ -625,6 +638,15 @@ public class AdmarkClient {
     }
 
     @Nullable
+
+    @NonNull
+    static String iso8601Utc(long millis) {
+        java.text.SimpleDateFormat format =
+                new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
+        format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        return format.format(new java.util.Date(millis));
+    }
+
     static String resolveOriginalFeedUrl(@Nullable Feed feed) {
         if (feed == null) {
             return null;

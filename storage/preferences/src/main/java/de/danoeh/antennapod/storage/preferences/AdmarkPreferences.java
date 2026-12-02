@@ -33,6 +33,8 @@ public abstract class AdmarkPreferences {
     private static final String KEY_PROXIED_URL_PREFIX = "proxiedUrl.";
     private static final String KEY_MEDIA_SHA_PREFIX = "mediaSha.";
     private static final String KEY_INCLUDE_PREFIX = "include.";
+    private static final String KEY_INCLUDE_SINCE_PREFIX = "includeSince.";
+    private static final String KEY_INCLUDES_DEFAULTED_OFF = "includesDefaultedOff";
     private static final String KEY_SCAN_PREFIX = "scan.";
     /** Must not start with KEY_SCAN_PREFIX (getScanSummaryKeys matches by prefix). */
     private static final String KEY_SCAN_ERROR_PREFIX = "admarkErr.";
@@ -59,6 +61,26 @@ public abstract class AdmarkPreferences {
     public static void init(Context context) {
         appContext = context.getApplicationContext();
         prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        migrateIncludesDefaultOff();
+    }
+
+    /**
+     * One-time migration: every existing per-podcast include is turned off.
+     * New podcasts also default to off until the user enables them.
+     */
+    static void migrateIncludesDefaultOff() {
+        if (!ready() || prefs.getBoolean(KEY_INCLUDES_DEFAULTED_OFF, false)) {
+            return;
+        }
+        SharedPreferences.Editor edit = prefs.edit();
+        for (String key : prefs.getAll().keySet()) {
+            if (key.startsWith(KEY_INCLUDE_PREFIX)) {
+                edit.putBoolean(key, false);
+            } else if (key.startsWith(KEY_INCLUDE_SINCE_PREFIX)) {
+                edit.remove(key);
+            }
+        }
+        edit.putBoolean(KEY_INCLUDES_DEFAULTED_OFF, true).apply();
     }
 
     public static Context getContext() {
@@ -365,16 +387,34 @@ public abstract class AdmarkPreferences {
 
     public static boolean isFeedIncluded(long feedId) {
         if (!ready() || feedId <= 0) {
-            return true;
+            return false;
         }
-        return prefs.getBoolean(KEY_INCLUDE_PREFIX + feedId, true);
+        return prefs.getBoolean(KEY_INCLUDE_PREFIX + feedId, false);
+    }
+
+    public static long getFeedIncludeSinceMillis(long feedId) {
+        if (!ready() || feedId <= 0) {
+            return 0L;
+        }
+        return prefs.getLong(KEY_INCLUDE_SINCE_PREFIX + feedId, 0L);
     }
 
     public static void setFeedIncluded(long feedId, boolean included) {
         if (!ready() || feedId <= 0) {
             return;
         }
-        prefs.edit().putBoolean(KEY_INCLUDE_PREFIX + feedId, included).apply();
+        SharedPreferences.Editor edit = prefs.edit();
+        if (included) {
+            boolean wasIncluded = prefs.getBoolean(KEY_INCLUDE_PREFIX + feedId, false);
+            edit.putBoolean(KEY_INCLUDE_PREFIX + feedId, true);
+            if (!wasIncluded || prefs.getLong(KEY_INCLUDE_SINCE_PREFIX + feedId, 0L) <= 0L) {
+                edit.putLong(KEY_INCLUDE_SINCE_PREFIX + feedId, System.currentTimeMillis());
+            }
+        } else {
+            edit.putBoolean(KEY_INCLUDE_PREFIX + feedId, false);
+            edit.remove(KEY_INCLUDE_SINCE_PREFIX + feedId);
+        }
+        edit.apply();
     }
 
     public static void putScanSummary(@NonNull String key, @Nullable String summary) {
