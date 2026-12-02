@@ -15,6 +15,8 @@ public final class AdmarkApiPaths {
     public static final String BODY_FEED_URL = "feed_url";
     public static final String BODY_PODCAST_TITLE = "podcast_title";
     public static final String BODY_EPISODE_TITLE = "episode_title";
+    public static final String BODY_ACTIVE = "active";
+    public static final String BODY_AUTO_ANALYZE_AFTER = "auto_analyze_after";
 
     public static final String JSON_ID = "id";
     public static final String JSON_FEED_URL = "feed_url";

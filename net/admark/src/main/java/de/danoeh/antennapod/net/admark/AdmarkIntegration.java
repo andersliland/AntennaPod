@@ -177,6 +177,8 @@ public final class AdmarkIntegration {
         if (item.getFeed() != null && item.getFeed().isLocalFeed()) {
             return false;
         }
-        return AdmarkPreferences.isFeedIncluded(item.getFeedId());
+        // Lookups of existing skip markers work for every podcast; only new
+        // analysis is gated by the per-podcast include toggle.
+        return true;
     }
 }
