@@ -39,6 +39,13 @@
             search:ignore="true"/>
 
     <Preference
+            android:key="prefAdmarkSeriesRanking"
+            android:title="@string/admark_series_ranking_title"
+            android:summary="@string/admark_series_ranking_sum"
+            android:dependency="prefAdmarkEnabled"
+            search:ignore="true"/>
+
+    <Preference
             android:key="prefAdmarkStats"
             android:title="@string/pref_admark_stats_title"
             android:dependency="prefAdmarkEnabled"

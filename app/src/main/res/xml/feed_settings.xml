@@ -8,10 +8,15 @@
         android:title="@string/pref_admark_title">
 
         <SwitchPreferenceCompat
-            android:defaultValue="true"
+            android:defaultValue="false"
             android:key="admarkInclude"
             android:summary="@string/pref_admark_include_sum"
             android:title="@string/pref_admark_include_title" />
+
+        <Preference
+            android:key="admarkSeriesStats"
+            android:selectable="false"
+            android:title="@string/admark_series_stats_title" />
 
         <ListPreference
             android:defaultValue="full"

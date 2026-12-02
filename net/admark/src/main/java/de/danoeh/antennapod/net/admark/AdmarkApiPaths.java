@@ -5,6 +5,7 @@ public final class AdmarkApiPaths {
     public static final String ANALYZE_PATH = "/api/analyze";
     public static final String SUBSCRIPTIONS_PATH = "/api/subscriptions";
     public static final String JOBS_PATH = "/api/jobs/";
+    public static final String FEED_STATS_PATH = "/api/stats/feeds";
 
     public static final String QUERY_EPISODE_GUID = "episode_guid";
     public static final String QUERY_FEED_URL = "feed_url";

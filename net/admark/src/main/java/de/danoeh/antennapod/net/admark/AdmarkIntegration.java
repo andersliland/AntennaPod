@@ -121,6 +121,15 @@ public final class AdmarkIntegration {
         return new AdmarkPlaybackController();
     }
 
+    public static void loadSeriesStats(@Nullable Feed feed, boolean force,
+                                       @NonNull AdmarkService.SeriesStatsListener listener) {
+        AdmarkService.getInstance().loadSeriesStats(feed, listener, force);
+    }
+
+    public static void loadSeriesRanking(boolean force, @NonNull AdmarkService.SeriesRankingListener listener) {
+        AdmarkService.getInstance().loadSeriesRanking(listener, force);
+    }
+
     public static void setFeedIncluded(@Nullable Feed feed, boolean included) {
         AdmarkService.getInstance().setFeedIncluded(feed, included);
     }

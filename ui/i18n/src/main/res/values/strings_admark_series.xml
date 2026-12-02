@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingTranslation">
+    <string name="admark_series_ranking_title">Ads per series</string>
+    <string name="admark_series_ranking_sum">Rank your podcasts by how much of their playtime is ads, and enable or disable analysis for each</string>
+    <string name="admark_series_ranking_legend">Ad share = ad time divided by analyzed playtime. Colour is relative to your other series: red = top third (most ads), yellow = middle third, green = lowest third. Grey = fewer than %1$d analyzed episodes, or too few series to compare.</string>
+    <string name="admark_series_ranking_empty">No subscribed podcasts.</string>
+    <string name="admark_series_ranking_unavailable">Could not load ad stats. Check your sign-in and connection.</string>
+    <string name="admark_series_stats_title">Ads in this series</string>
+    <string name="admark_series_stats_loading">Loading…</string>
+    <string name="admark_series_stats_unavailable">Ad stats unavailable</string>
+    <string name="admark_series_headline">%1$s ads</string>
+    <string name="admark_series_details">%1$d episodes analyzed · %2$s playtime · %3$s ads per episode</string>
+    <string name="admark_series_rank">#%1$d of %2$d series</string>
+    <string name="admark_series_no_data">Not analyzed yet. Analyze at least %1$d episodes to rate this series.</string>
+    <string name="admark_series_too_little">Needs at least %1$d analyzed episodes (%2$d so far)</string>
+    <string name="admark_series_too_few_series">Too few rated series to compare yet</string>
+    <string name="admark_series_tier_red">Many ads</string>
+    <string name="admark_series_tier_yellow">Some ads</string>
+    <string name="admark_series_tier_green">Few ads</string>
+    <string name="admark_series_tier_grey">Not rated</string>
+</resources>

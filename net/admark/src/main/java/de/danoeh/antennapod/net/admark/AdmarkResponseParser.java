@@ -238,4 +238,39 @@ public final class AdmarkResponseParser {
                 return AdmarkEpisodeMarks.Status.UNKNOWN;
         }
     }
+
+    /** Parses GET /api/stats/feeds into stats keyed by normalized feed url. */
+    @NonNull
+    public static java.util.Map<String, AdmarkSeriesStats> parseFeedStats(@Nullable String body)
+            throws JSONException {
+        java.util.Map<String, AdmarkSeriesStats> out = new java.util.LinkedHashMap<>();
+        if (body == null || body.trim().isEmpty()) {
+            return out;
+        }
+        JSONArray feeds = new JSONObject(body).optJSONArray("feeds");
+        if (feeds == null) {
+            return out;
+        }
+        for (int i = 0; i < feeds.length(); i++) {
+            JSONObject f = feeds.optJSONObject(i);
+            if (f == null) {
+                continue;
+            }
+            String url = AdmarkSeriesStats.normalizeFeedUrl(f.optString("feed_url", ""));
+            if (url.isEmpty()) {
+                continue;
+            }
+            Integer rank = f.isNull("rank") ? null : Integer.valueOf(f.optInt("rank"));
+            out.put(url, new AdmarkSeriesStats(url,
+                    f.optInt("analyzed_episodes", 0),
+                    f.optDouble("analyzed_playtime_seconds", 0),
+                    f.optDouble("ad_seconds", 0),
+                    f.optDouble("ad_percent", 0),
+                    f.optDouble("avg_ads_per_episode", 0),
+                    rank,
+                    f.optInt("rated_feeds", 0),
+                    AdmarkSeriesStats.Tier.parse(f.isNull("tier") ? null : f.optString("tier"))));
+        }
+        return out;
+    }
 }
