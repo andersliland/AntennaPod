@@ -13,6 +13,7 @@ import de.danoeh.antennapod.ui.common.IntentUtils;
 import de.danoeh.antennapod.ui.preferences.BuildConfig;
 import de.danoeh.antennapod.ui.preferences.R;
 import de.danoeh.antennapod.ui.preferences.screen.AnimatedPreferenceFragment;
+import de.danoeh.antennapod.ui.preferences.screen.whatsnew.WhatsNewDialogFragment;
 
 public class AboutFragment extends AnimatedPreferenceFragment {
 
@@ -42,6 +43,10 @@ public class AboutFragment extends AnimatedPreferenceFragment {
             if (Build.VERSION.SDK_INT <= 32) {
                 Snackbar.make(getView(), R.string.copied_to_clipboard, Snackbar.LENGTH_SHORT).show();
             }
+            return true;
+        });
+        findPreference("about_whats_new").setOnPreferenceClickListener((preference) -> {
+            WhatsNewDialogFragment.showHistory(requireActivity());
             return true;
         });
         findPreference("about_contributors").setOnPreferenceClickListener((preference) -> {

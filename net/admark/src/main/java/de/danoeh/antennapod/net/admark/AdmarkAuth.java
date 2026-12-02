@@ -108,6 +108,7 @@ public final class AdmarkAuth {
      * Intent that starts the "Sign in with Alto" activity, or null if none is
      * registered in this build.
      */
+    @SuppressLint("QueryPermissionsNeeded")
     @Nullable
     public static Intent signInIntent(Context context, boolean enableAfterSignIn) {
         if (context == null) {

@@ -24,6 +24,7 @@ import junit.framework.AssertionFailedError;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
+import de.danoeh.antennapod.ui.preferences.screen.whatsnew.WhatsNewSeenStore;
 import de.danoeh.antennapod.ui.screen.drawer.NavDrawerFragment;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
@@ -188,6 +189,9 @@ public class EspressoTestUtils {
                 .edit()
                 .putString(UserPreferences.PREF_UPDATE_INTERVAL_MINUTES, "0")
                 .commit();
+
+        new WhatsNewSeenStore(InstrumentationRegistry.getInstrumentation().getTargetContext())
+                .setSuppressed(true);
     }
 
     public static void setLaunchScreen(String tag) {

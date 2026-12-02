@@ -21,7 +21,41 @@ android {
     lint {
         disable 'UseCompoundDrawables', 'ClickableViewAccessibility'
     }
+
+    sourceSets {
+        main {
+            assets.srcDir "$buildDir/generated/whatsnew/assets"
+        }
+    }
 }
+
+def generateWhatsNew = tasks.register("generateWhatsNew") {
+    def outDir = layout.buildDirectory.dir("generated/whatsnew/assets")
+    def outFile = outDir.map { it.file("whats_new.json") }
+    def fallback = file("whats_new.json")
+    def script = rootProject.file("scripts/generate_whats_new.py")
+    outputs.file(outFile)
+    inputs.file(script)
+    inputs.file(fallback)
+    doLast {
+        def dest = outFile.get().asFile
+        dest.parentFile.mkdirs()
+        try {
+            exec {
+                commandLine "python3", script.absolutePath, dest.absolutePath
+                workingDir rootProject.projectDir
+            }
+        } catch (Exception ignored) {
+            if (fallback.exists()) {
+                dest.bytes = fallback.bytes
+            } else {
+                dest.text = '{"entries":[]}\n'
+            }
+        }
+    }
+}
+
+tasks.named("preBuild").configure { dependsOn(generateWhatsNew) }
 
 dependencies {
     implementation project(":event")
