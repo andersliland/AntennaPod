@@ -10,6 +10,7 @@ import java.util.Set;
 public class WhatsNewSeenStore {
     private static final String PREFS_NAME = "WhatsNewPrefs";
     private static final String KEY_SEEN_IDS = "seen_ids";
+    private static final String KEY_SUPPRESS = "suppress";
 
     private final SharedPreferences preferences;
 
@@ -33,5 +34,13 @@ public class WhatsNewSeenStore {
         Set<String> next = getSeenIds();
         next.addAll(ids);
         preferences.edit().putStringSet(KEY_SEEN_IDS, next).apply();
+    }
+
+    public boolean isSuppressed() {
+        return preferences.getBoolean(KEY_SUPPRESS, false);
+    }
+
+    public void setSuppressed(boolean suppressed) {
+        preferences.edit().putBoolean(KEY_SUPPRESS, suppressed).commit();
     }
 }
