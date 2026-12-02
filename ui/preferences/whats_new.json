@@ -1,12 +1,36 @@
 {
   "entries": [
     {
+      "id": "commit-fix-admark-silence-package-visibility-lint-on-same-app-sign-in-intent",
+      "title": "fix(admark): silence package-visibility lint on same-app sign-in intent",
+      "description": "resolveActivity is only used for the Sign in with Alto action in this package, so Checks can ignore QueryPermissionsNeeded when linting the preferences module.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T08:58:29+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/5b56189236b7768ea0b8aa74ac6c5fe6e6ba7aea"
+    },
+    {
       "id": "commit-fix-admark-satisfy-notification-permission-lint",
       "title": "fix(admark): satisfy notification permission lint",
       "description": "Check POST_NOTIFICATIONS before posting the sign-in notification, and declare the permission plus the Sign in with Alto intent in the module manifest so Checks can run lint on the library.",
       "author": "Anders Liland",
       "mergedAt": "2026-12-02T08:42:13+01:00",
-      "url": "https://github.com/andersliland/AntennaPod/commit/dbf8c6bbb9d76bd10d022216063135a70b7c4df4"
+      "url": "https://github.com/andersliland/AntennaPod/commit/b45e8e9f3dd9f7308617762f4e62fc009ad9df0c"
+    },
+    {
+      "id": "commit-feat-show-what-s-new-from-fork-history-on-startup",
+      "title": "feat: show What's new from fork history on startup",
+      "description": "A dialog lists unseen fork changes after each update, remembers what was seen, and can be opened again from Settings and About. Entries are generated at build time from git history against upstream AntennaPod and show the Oslo time, git author, and a GitHub link.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T08:33:27+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/cffb534c4ab0b42ccef241fc6299d7863bb52a42"
+    },
+    {
+      "id": "commit-feat-admark-per-series-ad-stats-traffic-light-and-ranking-list",
+      "title": "feat: AdMark per-series ad % stats, traffic light and ranking list",
+      "description": "AdMark: per-series ad stats, traffic light and ranking list",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T09:05:19+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/cf4b39f69ad3810aa4c3a311c8bfe14f6903424f"
     },
     {
       "id": "pr-18",
@@ -15,14 +39,6 @@
       "author": "Anders Liland",
       "mergedAt": "2026-12-02T07:38:20Z",
       "url": "https://github.com/andersliland/AntennaPod/pull/18"
-    },
-    {
-      "id": "commit-feat-show-what-s-new-from-fork-history-on-startup",
-      "title": "feat: show What's new from fork history on startup",
-      "description": "A dialog lists unseen fork changes after each update, remembers what was seen, and can be opened again from Settings and About. Entries are generated at build time from git history against upstream AntennaPod and show the Oslo time, git author, and a GitHub link.",
-      "author": "Anders Liland",
-      "mergedAt": "2026-12-02T08:33:27+01:00",
-      "url": "https://github.com/andersliland/AntennaPod/commit/c0411cf37fb498cc36c48cbba11673b30ce31396"
     },
     {
       "id": "pr-16",
