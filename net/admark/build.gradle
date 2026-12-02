@@ -15,6 +15,7 @@ dependencies {
     implementation project(':model')
     implementation project(':net:common')
     implementation project(':net:download:service-interface')
+    implementation project(':net:telemetry')
     implementation project(':storage:database')
     implementation project(':storage:preferences')
 

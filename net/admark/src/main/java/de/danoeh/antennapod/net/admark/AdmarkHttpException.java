@@ -72,6 +72,14 @@ public class AdmarkHttpException extends IOException {
         return status;
     }
 
+    public long getDurationMs() {
+        return durationMs;
+    }
+
+    public int getAttempts() {
+        return attempts;
+    }
+
     /** Login is required: no token, rejected/expired token, refresh failure, or HTTP 401. */
     public static boolean isAuthProblem(@Nullable Throwable error) {
         for (Throwable current = error; current != null; current = current.getCause()) {

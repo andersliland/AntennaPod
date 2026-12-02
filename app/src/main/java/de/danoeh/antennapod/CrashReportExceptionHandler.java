@@ -2,6 +2,7 @@ package de.danoeh.antennapod;
 
 import androidx.annotation.NonNull;
 
+import de.danoeh.antennapod.net.telemetry.Telemetry;
 import de.danoeh.antennapod.system.CrashReportWriter;
 
 public class CrashReportExceptionHandler implements Thread.UncaughtExceptionHandler {
@@ -15,6 +16,7 @@ public class CrashReportExceptionHandler implements Thread.UncaughtExceptionHand
     @Override
     public void uncaughtException(@NonNull Thread thread, @NonNull Throwable throwable) {
         CrashReportWriter.write(throwable);
+        Telemetry.reportCrash(throwable);
         defaultUncaughtExceptionHandler.uncaughtException(thread, throwable);
     }
 }

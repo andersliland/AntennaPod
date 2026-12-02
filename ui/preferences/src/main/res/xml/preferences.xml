@@ -59,6 +59,13 @@
             android:summary="@string/pref_parental_control_sum"
             android:icon="@drawable/ic_supervisor_account"/>
 
+    <SwitchPreferenceCompat
+            android:key="prefTelemetryEnabled"
+            android:defaultValue="true"
+            android:title="@string/pref_telemetry_title"
+            android:summary="@string/pref_telemetry_sum"
+            android:icon="@drawable/ic_bug" />
+
     <PreferenceCategory
             android:key="project"
             android:title="@string/project_pref">

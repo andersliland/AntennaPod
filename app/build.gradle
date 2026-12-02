@@ -75,6 +75,7 @@ dependencies {
     implementation project(':model')
     implementation project(':net:common')
     implementation project(':net:admark')
+    implementation project(':net:telemetry')
     implementation project(':net:discovery')
     implementation project(':net:download:service-interface')
     implementation project(':net:download:service')

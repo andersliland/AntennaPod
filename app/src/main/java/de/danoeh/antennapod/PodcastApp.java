@@ -8,6 +8,8 @@ import com.google.android.material.color.DynamicColors;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.EventBusException;
 
+import de.danoeh.antennapod.net.telemetry.Telemetry;
+
 /** Main application class. */
 public class PodcastApp extends Application {
     private static final String TAG = "PodcastApp";
@@ -16,6 +18,7 @@ public class PodcastApp extends Application {
     public void onCreate() {
         super.onCreate();
         Thread.setDefaultUncaughtExceptionHandler(new CrashReportExceptionHandler());
+        Telemetry.init(this, BuildConfig.VERSION_NAME, !BuildConfig.DEBUG);
         RxJavaErrorHandlerSetup.setupRxJavaErrorHandler();
 
         try {
