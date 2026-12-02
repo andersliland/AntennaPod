@@ -9,11 +9,16 @@ final class TelemetryConfig {
     @Nullable final String faroUrl;
     @Nullable final String faroApiKey;
     @Nullable final String sentryDsn;
+    @Nullable final String openpanelApiUrl;
+    @Nullable final String openpanelClientId;
 
-    private TelemetryConfig(@Nullable String faroUrl, @Nullable String faroApiKey, @Nullable String sentryDsn) {
+    private TelemetryConfig(@Nullable String faroUrl, @Nullable String faroApiKey, @Nullable String sentryDsn,
+                            @Nullable String openpanelApiUrl, @Nullable String openpanelClientId) {
         this.faroUrl = faroUrl;
         this.faroApiKey = faroApiKey;
         this.sentryDsn = sentryDsn;
+        this.openpanelApiUrl = openpanelApiUrl;
+        this.openpanelClientId = openpanelClientId;
     }
 
     @Nullable
@@ -27,7 +32,8 @@ final class TelemetryConfig {
                 return null;
             }
             return new TelemetryConfig(text(observability, "faroUrl"), text(observability, "faroApiKey"),
-                    text(observability, "sentryDsnAntennapod"));
+                    text(observability, "sentryDsnAntennapod"), text(observability, "openpanelApiUrl"),
+                    text(observability, "openpanelClientIdAntennapod"));
         } catch (Exception e) {
             return null;
         }
@@ -35,6 +41,22 @@ final class TelemetryConfig {
 
     boolean hasFaro() {
         return faroUrl != null && faroApiKey != null;
+    }
+
+    boolean hasOpenPanel() {
+        return openpanelApiUrl != null && openpanelClientId != null;
+    }
+
+    @Nullable
+    String openpanelTrackUrl() {
+        if (!hasOpenPanel()) {
+            return null;
+        }
+        String base = openpanelApiUrl;
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + "/track";
     }
 
     @Nullable

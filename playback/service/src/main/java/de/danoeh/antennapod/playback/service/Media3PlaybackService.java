@@ -50,6 +50,7 @@ import de.danoeh.antennapod.net.admark.AdmarkIntegration;
 import de.danoeh.antennapod.net.admark.AdmarkPlaybackController;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.net.sync.serviceinterface.SynchronizationQueue;
+import de.danoeh.antennapod.net.telemetry.Telemetry;
 import de.danoeh.antennapod.playback.base.MediaItemAdapter;
 import de.danoeh.antennapod.playback.base.PlayerStatus;
 import de.danoeh.antennapod.playback.base.RewindAfterPauseUtils;
@@ -134,6 +135,7 @@ public class Media3PlaybackService extends MediaLibraryService {
 
             @Override
             public void onSkippedAd() {
+                Telemetry.track("admark_ad_skipped", null); // FORK: telemetry
                 EventBus.getDefault().post(new MessageEvent(getString(R.string.admark_skipped_snackbar)));
             }
         });
@@ -201,23 +203,37 @@ public class Media3PlaybackService extends MediaLibraryService {
                         seekTo(startPosition);
                     }
                 }
+                if (!getPlayWhenReady()) {
+                    Telemetry.track("play", null); // FORK: telemetry
+                }
                 super.play();
+            }
+
+            @Override
+            public void pause() {
+                if (getPlayWhenReady()) {
+                    Telemetry.track("pause", null); // FORK: telemetry
+                }
+                super.pause();
             }
 
             @Override
             public void setPlaybackSpeed(float speed) {
                 super.setPlaybackSpeed(speed);
+                Telemetry.track("playback_speed_changed", "speed", speed); // FORK: telemetry
                 PlaybackPreferences.setCurrentlyPlayingTemporaryPlaybackSpeed(speed);
                 EventBus.getDefault().post(new SpeedChangedEvent(speed));
             }
 
             @Override
             public void seekBack() {
+                Telemetry.track("skip_back", "seconds", UserPreferences.getRewindSecs()); // FORK: telemetry
                 seekTo(Math.max(0, getCurrentPosition() - UserPreferences.getRewindSecs() * 1000L));
             }
 
             @Override
             public void seekForward() {
+                Telemetry.track("skip_forward", "seconds", UserPreferences.getFastForwardSecs()); // FORK: telemetry
                 long duration = getDuration();
                 long target = getCurrentPosition() + UserPreferences.getFastForwardSecs() * 1000L;
 
@@ -279,6 +295,7 @@ public class Media3PlaybackService extends MediaLibraryService {
 
             private void skipToNextInQueue() {
                 if (currentPlayable != null) {
+                    Telemetry.track("skip_episode", null); // FORK: telemetry
                     saveCurrentPosition();
                     startNextInQueue(currentPlayable, true, false);
                 }
