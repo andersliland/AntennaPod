@@ -90,11 +90,11 @@ public class SubscriptionViewHolder extends RecyclerView.ViewHolder {
         title.setTextSize(textSize);
         fallbackTitle.setTextSize(textSize);
 
-        bindAdmarkBadge(feed, columnCount == 1);
+        bindAdmarkBadge(feed);
     }
 
     // FORK: admark
-    private void bindAdmarkBadge(Feed feed, boolean compact) {
+    private void bindAdmarkBadge(Feed feed) {
         if (admarkBadge == null) {
             return;
         }
@@ -107,7 +107,6 @@ public class SubscriptionViewHolder extends RecyclerView.ViewHolder {
             return;
         }
         AdmarkSeriesStats stats = AdmarkIntegration.peekSeriesStats(feed);
-        admarkBadge.setTextSize(compact ? 8 : 10);
         admarkBadge.setText(AdmarkSeriesStatsFormatter.coverBadge(itemView.getContext(), stats));
         admarkBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         admarkBadge.setVisibility(View.VISIBLE);
