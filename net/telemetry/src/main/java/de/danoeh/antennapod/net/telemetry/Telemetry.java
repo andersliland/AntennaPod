@@ -210,8 +210,9 @@ public final class Telemetry {
         }
         long now = System.currentTimeMillis();
         if (current.sentryStoreUrl() != null && current.sentryKey() != null) {
-            post(current.sentryStoreUrl(), "X-Sentry-Auth", "Sentry sentry_version=7, sentry_client=antennapod-telemetry/"
-                    + "1.0.0, sentry_key=" + current.sentryKey(), TelemetryPayloads.sentry(appVersion, source,
+            String auth = "Sentry sentry_version=7, sentry_client=antennapod-telemetry/1.0.0, sentry_key="
+                    + current.sentryKey();
+            post(current.sentryStoreUrl(), "X-Sentry-Auth", auth, TelemetryPayloads.sentry(appVersion, source,
                     throwable, now));
         }
         if (current.hasFaro()) {
