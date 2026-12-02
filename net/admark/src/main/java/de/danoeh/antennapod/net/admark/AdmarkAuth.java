@@ -2,9 +2,11 @@ package de.danoeh.antennapod.net.admark;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.text.TextUtils;
+import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKey;
@@ -23,6 +25,10 @@ public final class AdmarkAuth {
     public static final String ISSUER = "https://auth.liland.xyz/application/o/admark-antennapod/";
     public static final String CLIENT_ID = "admark-antennapod";
     public static final Uri REDIRECT_URI = Uri.parse("antennapod-admark://auth/callback");
+    /** Same-app intent that opens the "Sign in with Alto" flow. */
+    public static final String ACTION_SIGN_IN = "de.danoeh.antennapod.action.ADMARK_SIGN_IN";
+    public static final String EXTRA_ENABLE_AFTER_SIGN_IN = "enableAfterSignIn";
+    private static final String TAG = "AdmarkAuth";
     private static final String STATE_KEY = "auth_state";
     private static final Object TOKEN_REFRESH_LOCK = new Object();
     // Constructed only with the application context in authService().
@@ -98,9 +104,52 @@ public final class AdmarkAuth {
         return state.isAuthorized() && state.getRefreshToken() != null;
     }
 
+    /**
+     * Intent that starts the "Sign in with Alto" activity, or null if none is
+     * registered in this build.
+     */
+    @Nullable
+    public static Intent signInIntent(Context context, boolean enableAfterSignIn) {
+        if (context == null) {
+            return null;
+        }
+        Intent intent = new Intent(ACTION_SIGN_IN);
+        intent.setPackage(context.getPackageName());
+        intent.putExtra(EXTRA_ENABLE_AFTER_SIGN_IN, enableAfterSignIn);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (intent.resolveActivity(context.getPackageManager()) == null) {
+            Log.w(TAG, "No activity handles " + ACTION_SIGN_IN);
+            return null;
+        }
+        return intent;
+    }
+
+    /** Launch the "Sign in with Alto" flow. */
+    public static void launchSignIn(Context context, boolean enableAfterSignIn) {
+        Intent intent = signInIntent(context, enableAfterSignIn);
+        if (intent != null) {
+            context.startActivity(intent);
+        }
+    }
+
     @Nullable
     public static String freshAccessToken() throws IOException {
         synchronized (TOKEN_REFRESH_LOCK) {
+            return refreshAccessToken();
+        }
+    }
+
+    /** Force a token refresh even if AppAuth still considers the access token fresh. */
+    @Nullable
+    public static String forceRefreshAccessToken() throws IOException {
+        synchronized (TOKEN_REFRESH_LOCK) {
+            Context context = AdmarkPreferences.getContext();
+            if (context == null) {
+                throw new IOException("Admark preferences are not initialized");
+            }
+            AuthState state = load(context);
+            state.setNeedsTokenRefresh(true);
+            save(context, state);
             return refreshAccessToken();
         }
     }
@@ -113,7 +162,9 @@ public final class AdmarkAuth {
         }
         AuthState state = load(context);
         if (state.getRefreshToken() == null) {
-            AdmarkPreferences.setAuthError("Sign in with Alto to use Admark");
+            if (TextUtils.isEmpty(AdmarkPreferences.getAuthError())) {
+                AdmarkPreferences.setAuthError("Sign in with Alto to use Admark");
+            }
             return null;
         }
         String previousRefreshToken = state.getRefreshToken();

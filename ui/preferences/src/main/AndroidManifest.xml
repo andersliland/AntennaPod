@@ -4,5 +4,16 @@
     android:installLocation="auto">
     <application android:supportsRtl="true">
         <activity android:name=".screen.AdmarkAuthCallbackActivity" android:exported="false" />
+        <activity
+            android:name=".screen.AdmarkSignInActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="de.danoeh.antennapod.action.ADMARK_SIGN_IN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>
