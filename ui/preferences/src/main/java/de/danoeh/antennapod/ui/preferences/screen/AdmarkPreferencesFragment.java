@@ -115,6 +115,18 @@ public class AdmarkPreferencesFragment extends AnimatedPreferenceFragment {
             });
         }
 
+        Preference seriesRanking = findPreference("prefAdmarkSeriesRanking");
+        if (seriesRanking != null) {
+            seriesRanking.setOnPreferenceClickListener(preference -> {
+                getParentFragmentManager().beginTransaction()
+                        .replace(R.id.settingsContainer,
+                                new de.danoeh.antennapod.ui.preferences.screen.admark.AdmarkSeriesRankingFragment())
+                        .addToBackStack(getString(R.string.admark_series_ranking_title))
+                        .commit();
+                return true;
+            });
+        }
+
         Preference reconcile = findPreference("prefAdmarkReconcile");
         if (reconcile != null) {
             reconcile.setOnPreferenceClickListener(preference -> {

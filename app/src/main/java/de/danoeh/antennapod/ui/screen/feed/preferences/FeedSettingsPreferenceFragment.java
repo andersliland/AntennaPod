@@ -36,6 +36,7 @@ import de.danoeh.antennapod.model.feed.FeedFilter;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
 import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.ui.preferences.screen.admark.AdmarkSeriesStatsFormatter;
 import de.danoeh.antennapod.net.admark.AdmarkService;
 import de.danoeh.antennapod.net.admark.AdmarkSubscriptionResult;
 import de.danoeh.antennapod.net.admark.AdmarkSuggestionEvent;
@@ -345,6 +346,22 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
             }
             if (included) {
                 refreshAdmarkModePreference(admarkMode, admarkWindows, true);
+            }
+        }
+        Preference admarkSeriesStats = findPreference("admarkSeriesStats");
+        if (admarkSeriesStats != null) {
+            if (feed.isLocalFeed() || !AdmarkPreferences.isEnabled()) {
+                admarkSeriesStats.setVisible(false);
+            } else {
+                admarkSeriesStats.setSummary(R.string.admark_series_stats_loading);
+                AdmarkIntegration.loadSeriesStats(feed, false, stats -> {
+                    if (!isAdded()) {
+                        return;
+                    }
+                    admarkSeriesStats.setSummary(stats == null
+                            ? getString(R.string.admark_series_stats_unavailable)
+                            : AdmarkSeriesStatsFormatter.full(requireContext(), stats));
+                });
             }
         }
         findPreference(PREF_EDIT_FEED_URL).setOnPreferenceClickListener(preference -> {

@@ -11,6 +11,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
+import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.util.Pair;
@@ -37,6 +38,9 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
+import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
+import de.danoeh.antennapod.ui.preferences.screen.admark.AdmarkSeriesStatsFormatter;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
@@ -461,6 +465,24 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         swipeActions.attachTo(viewBinding.recyclerView);
     }
 
+    // FORK: admark
+    private void refreshAdmarkSeriesStats() {
+        final TextView statsView = viewBinding.header.txtvAdmarkStats;
+        if (feed == null || feed.isLocalFeed() || feed.getState() != Feed.STATE_SUBSCRIBED
+                || !AdmarkPreferences.isEnabled()) {
+            statsView.setVisibility(View.GONE);
+            return;
+        }
+        final Feed requested = feed;
+        AdmarkIntegration.loadSeriesStats(requested, false, stats -> {
+            if (viewBinding == null || feed != requested || stats == null) {
+                return;
+            }
+            statsView.setText(AdmarkSeriesStatsFormatter.full(requireContext(), stats));
+            statsView.setVisibility(View.VISIBLE);
+        });
+    }
+
     private void updateUi() {
         loadItems();
     }
@@ -506,6 +528,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         }
         viewBinding.header.txtvTitle.setText(feed.getTitle());
         viewBinding.header.txtvAuthor.setText(feed.getAuthor());
+        refreshAdmarkSeriesStats(); // FORK: admark
         viewBinding.header.descriptionContainer.setVisibility(View.GONE);
         if (feed.getState() == Feed.STATE_NOT_SUBSCRIBED) {
             viewBinding.header.descriptionContainer.setVisibility(View.VISIBLE);
@@ -561,6 +584,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             }
             DBWriter.setFeedState(getContext(), feed, Feed.STATE_SUBSCRIBED);
         });
+        viewBinding.header.txtvAdmarkStats.setOnClickListener(v -> viewBinding.header.butShowSettings.performClick());
         viewBinding.header.butShowSettings.setOnClickListener(v -> {
             if (feed == null) {
                 return;
