@@ -1,6 +1,8 @@
 package de.danoeh.antennapod.net.admark;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Log;
@@ -378,6 +380,84 @@ public final class AdmarkService {
         }
         invalidate(item);
         enqueueAnalysisIfNeeded(item);
+    }
+
+    /** Receives series stats on the main thread; stats is null when the server could not be reached. */
+    public interface SeriesStatsListener {
+        void onSeriesStats(@Nullable AdmarkSeriesStats stats);
+    }
+
+    /** Receives the ranking rows on the main thread. */
+    public interface SeriesRankingListener {
+        void onSeriesRanking(@NonNull List<AdmarkSeriesRow> rows, boolean statsUnavailable);
+    }
+
+    private static final long SERIES_STATS_TTL_MS = 60_000L;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private volatile Map<String, AdmarkSeriesStats> seriesStatsCache;
+    private volatile long seriesStatsFetchedAt;
+
+    @NonNull
+    private Map<String, AdmarkSeriesStats> fetchSeriesStats(boolean force) throws IOException {
+        Map<String, AdmarkSeriesStats> cached = seriesStatsCache;
+        if (!force && cached != null && SystemClock.elapsedRealtime() - seriesStatsFetchedAt < SERIES_STATS_TTL_MS) {
+            return cached;
+        }
+        Map<String, AdmarkSeriesStats> fresh = client.fetchFeedStats();
+        seriesStatsCache = fresh;
+        seriesStatsFetchedAt = SystemClock.elapsedRealtime();
+        return fresh;
+    }
+
+    @NonNull
+    private static AdmarkSeriesStats statsFor(@Nullable Map<String, AdmarkSeriesStats> all, @NonNull Feed feed) {
+        String url = AdmarkSeriesStats.normalizeFeedUrl(AdmarkClient.resolveOriginalFeedUrl(feed));
+        AdmarkSeriesStats found = all == null ? null : all.get(url);
+        return found != null ? found : AdmarkSeriesStats.none(url, 0);
+    }
+
+    public void loadSeriesStats(@Nullable Feed feed, @NonNull SeriesStatsListener listener, boolean force) {
+        if (feed == null || feed.isLocalFeed() || !AdmarkPreferences.isEnabled()) {
+            mainHandler.post(() -> listener.onSeriesStats(null));
+            return;
+        }
+        scanExecutor.execute(() -> {
+            AdmarkSeriesStats stats = null;
+            try {
+                stats = statsFor(fetchSeriesStats(force), feed);
+            } catch (Exception e) {
+                Log.d(TAG, "series stats unavailable: " + e.getMessage());
+            }
+            final AdmarkSeriesStats result = stats;
+            mainHandler.post(() -> listener.onSeriesStats(result));
+        });
+    }
+
+    public void loadSeriesRanking(@NonNull SeriesRankingListener listener, boolean force) {
+        scanExecutor.execute(() -> {
+            Map<String, AdmarkSeriesStats> all = null;
+            boolean unavailable = false;
+            if (AdmarkPreferences.isEnabled()) {
+                try {
+                    all = fetchSeriesStats(force);
+                } catch (Exception e) {
+                    unavailable = true;
+                    Log.d(TAG, "series ranking stats unavailable: " + e.getMessage());
+                }
+            } else {
+                unavailable = true;
+            }
+            List<AdmarkSeriesRow> rows = new ArrayList<>();
+            for (Feed feed : DBReader.getFeedList()) {
+                if (feed == null || feed.isLocalFeed() || feed.getState() != Feed.STATE_SUBSCRIBED) {
+                    continue;
+                }
+                rows.add(new AdmarkSeriesRow(feed, statsFor(all, feed)));
+            }
+            final List<AdmarkSeriesRow> sorted = AdmarkSeriesRanking.sorted(rows);
+            final boolean failed = unavailable;
+            mainHandler.post(() -> listener.onSeriesRanking(sorted, failed));
+        });
     }
 
     public void setFeedIncluded(@Nullable Feed feed, boolean included) {

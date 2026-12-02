@@ -590,6 +590,27 @@ public class AdmarkClient {
         }
     }
 
+    /** Ad share per series, keyed by normalized feed url. */
+    @NonNull
+    public java.util.Map<String, AdmarkSeriesStats> fetchFeedStats() throws IOException {
+        String base = AdmarkPreferences.getBaseUrl();
+        HttpUrl url = TextUtils.isEmpty(base) ? null : HttpUrl.parse(base + AdmarkApiPaths.FEED_STATS_PATH);
+        if (url == null) {
+            return java.util.Collections.emptyMap();
+        }
+        Request.Builder builder = new Request.Builder().url(url).get();
+        addAuth(builder);
+        Result r = execute(builder, true);
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+        try {
+            return AdmarkResponseParser.parseFeedStats(r.body);
+        } catch (JSONException e) {
+            throw parseError(r, e);
+        }
+    }
+
     public void unregisterSubscription(@Nullable String feedUrl, @Nullable String podcastId)
             throws IOException {
         String base = AdmarkPreferences.getBaseUrl();

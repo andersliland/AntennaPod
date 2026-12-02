@@ -195,6 +195,17 @@
             tools:text="(i) Information" />
 
         <TextView
+            android:id="@+id/txtvAdmarkStats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="8dp"
+            android:foreground="?android:attr/selectableItemBackground"
+            android:visibility="gone"
+            tools:visibility="visible"
+            tools:text="● 12.4% ads · Many ads" />
+
+        <TextView
             android:id="@+id/txtvUpdatesDisabled"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
