@@ -30,6 +30,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.SubscriptionsFilter;
+import de.danoeh.antennapod.net.admark.AdmarkIntegration;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.NavDrawerData;
@@ -177,7 +178,10 @@ public class SubscriptionFragment extends Fragment
 
         swipeRefreshLayout = root.findViewById(R.id.swipeRefresh);
         swipeRefreshLayout.setDistanceToTriggerSync(getResources().getInteger(R.integer.swipe_refresh_distance));
-        swipeRefreshLayout.setOnRefreshListener(() -> FeedUpdateManager.getInstance().runOnceOrAsk(requireContext()));
+        swipeRefreshLayout.setOnRefreshListener(() -> {
+            refreshAdmarkCoverBadges(true);
+            FeedUpdateManager.getInstance().runOnceOrAsk(requireContext());
+        });
 
         floatingSelectMenu = root.findViewById(R.id.floatingSelectMenu);
         floatingSelectMenu.inflate(R.menu.nav_feed_action_speeddial);
@@ -253,6 +257,7 @@ public class SubscriptionFragment extends Fragment
     public boolean onMenuItemClick(MenuItem item) {
         final int itemId = item.getItemId();
         if (itemId == R.id.refresh_item) {
+            refreshAdmarkCoverBadges(true);
             FeedUpdateManager.getInstance().runOnceOrAsk(requireContext());
             return true;
         } else if (itemId == R.id.subscriptions_filter) {
@@ -345,6 +350,7 @@ public class SubscriptionFragment extends Fragment
         super.onStart();
         EventBus.getDefault().register(this);
         loadSubscriptionsAndTags();
+        refreshAdmarkCoverBadges(false);
     }
 
     @Override
@@ -366,6 +372,18 @@ public class SubscriptionFragment extends Fragment
         if (subscriptionAdapter != null) {
             subscriptionAdapter.endSelectMode();
         }
+    }
+
+    // FORK: admark
+    private void refreshAdmarkCoverBadges(boolean force) {
+        if (stateToShow != Feed.STATE_SUBSCRIBED) {
+            return;
+        }
+        AdmarkIntegration.prefetchSeriesStats(force, () -> {
+            if (isAdded() && subscriptionAdapter != null) {
+                subscriptionAdapter.notifyDataSetChanged();
+            }
+        });
     }
 
     private void loadSubscriptionsAndTags() {

@@ -130,6 +130,15 @@ public final class AdmarkIntegration {
         AdmarkService.getInstance().loadSeriesRanking(listener, force);
     }
 
+    @Nullable
+    public static AdmarkSeriesStats peekSeriesStats(@Nullable Feed feed) {
+        return AdmarkService.getInstance().peekSeriesStats(feed);
+    }
+
+    public static void prefetchSeriesStats(boolean force, @Nullable Runnable onDone) {
+        AdmarkService.getInstance().prefetchSeriesStats(force, onDone);
+    }
+
     public static void setFeedIncluded(@Nullable Feed feed, boolean included) {
         AdmarkService.getInstance().setFeedIncluded(feed, included);
     }

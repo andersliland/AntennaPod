@@ -11,6 +11,7 @@ import android.graphics.Typeface;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import de.danoeh.antennapod.net.admark.AdmarkSeriesStats;
 import de.danoeh.antennapod.ui.preferences.R;
@@ -96,5 +97,37 @@ public final class AdmarkSeriesStatsFormatter {
     @NonNull
     public static CharSequence full(@NonNull Context context, @NonNull AdmarkSeriesStats stats) {
         return new SpannableStringBuilder(headline(context, stats)).append("\n").append(details(context, stats));
+    }
+
+    /** Compact cover overlay: "● AdMark" or "● AdMark 4.4%". */
+    @NonNull
+    public static CharSequence coverBadge(@NonNull Context context, @Nullable AdmarkSeriesStats stats) {
+        SpannableStringBuilder out = new SpannableStringBuilder();
+        AdmarkSeriesStats.Tier tier = stats != null ? stats.getTier() : AdmarkSeriesStats.Tier.GREY;
+        int dotStart = out.length();
+        out.append("●");
+        out.setSpan(new ForegroundColorSpan(color(tier)), dotStart, out.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.append(' ');
+        int labelStart = out.length();
+        out.append(context.getString(R.string.admark_cover_badge_label));
+        out.setSpan(new StyleSpan(Typeface.BOLD), labelStart, out.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (stats != null && stats.hasData()) {
+            out.append(' ').append(AdmarkSeriesStats.formatPercent(stats.getAdPercent()));
+        }
+        return out;
+    }
+
+    /** Spoken description of the cover badge, or empty if the badge is hidden. */
+    @NonNull
+    public static String coverBadgeDescription(@NonNull Context context, @Nullable AdmarkSeriesStats stats) {
+        AdmarkSeriesStats.Tier tier = stats != null ? stats.getTier() : AdmarkSeriesStats.Tier.GREY;
+        String tierText = context.getString(tierLabel(tier));
+        if (stats != null && stats.hasData()) {
+            return context.getString(R.string.admark_cover_badge_cd,
+                    AdmarkSeriesStats.formatPercent(stats.getAdPercent()), tierText);
+        }
+        return context.getString(R.string.admark_cover_badge_cd_no_percent, tierText);
     }
 }

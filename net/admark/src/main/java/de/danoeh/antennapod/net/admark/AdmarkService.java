@@ -70,6 +70,7 @@ public final class AdmarkService {
     public void init(@NonNull Context context) {
         this.appContext = context.getApplicationContext();
         pruneScanSummaries();
+        prefetchSeriesStats(false, null);
     }
 
     /** Caps persisted per-episode scan summaries so prefs cannot grow forever. */
@@ -457,6 +458,43 @@ public final class AdmarkService {
             final List<AdmarkSeriesRow> sorted = AdmarkSeriesRanking.sorted(rows);
             final boolean failed = unavailable;
             mainHandler.post(() -> listener.onSeriesRanking(sorted, failed));
+        });
+    }
+
+    /** Cached series stats without a network call. Null if nothing has been fetched yet. */
+    @Nullable
+    public AdmarkSeriesStats peekSeriesStats(@Nullable Feed feed) {
+        if (feed == null || feed.isLocalFeed()) {
+            return null;
+        }
+        Map<String, AdmarkSeriesStats> cached = seriesStatsCache;
+        if (cached == null) {
+            return null;
+        }
+        return statsFor(cached, feed);
+    }
+
+    /**
+     * Loads every series' stats once (reusing the 60s cache unless {@code force} is set),
+     * then runs {@code onDone} on the main thread. The subscriptions grid should call this
+     * instead of requesting stats per cover.
+     */
+    public void prefetchSeriesStats(boolean force, @Nullable Runnable onDone) {
+        if (!AdmarkPreferences.isEnabled()) {
+            if (onDone != null) {
+                mainHandler.post(onDone);
+            }
+            return;
+        }
+        scanExecutor.execute(() -> {
+            try {
+                fetchSeriesStats(force);
+            } catch (Exception e) {
+                Log.d(TAG, "series stats prefetch failed: " + e.getMessage());
+            }
+            if (onDone != null) {
+                mainHandler.post(onDone);
+            }
         });
     }
 
