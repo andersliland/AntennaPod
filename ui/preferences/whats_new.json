@@ -1,6 +1,30 @@
 {
   "entries": [
     {
+      "id": "commit-fix-admark-satisfy-notification-permission-lint",
+      "title": "fix(admark): satisfy notification permission lint",
+      "description": "Check POST_NOTIFICATIONS before posting the sign-in notification, and declare the permission plus the Sign in with Alto intent in the module manifest so Checks can run lint on the library.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T08:42:13+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/dbf8c6bbb9d76bd10d022216063135a70b7c4df4"
+    },
+    {
+      "id": "pr-18",
+      "title": "feat(admark): default per-podcast analysis off and only auto-analyze new episodes",
+      "description": "The include toggle defaulted to on, so every podcast was tracked. Feed refresh treated unplayed episodes as new and auto-submitted them, and playback lookup enqueued analysis when marks were missing.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T07:38:20Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/18"
+    },
+    {
+      "id": "commit-feat-show-what-s-new-from-fork-history-on-startup",
+      "title": "feat: show What's new from fork history on startup",
+      "description": "A dialog lists unseen fork changes after each update, remembers what was seen, and can be opened again from Settings and About. Entries are generated at build time from git history against upstream AntennaPod and show the Oslo time, git author, and a GitHub link.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T08:33:27+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/c0411cf37fb498cc36c48cbba11673b30ce31396"
+    },
+    {
       "id": "pr-16",
       "title": "feat(admark): prompt Sign in with Alto on auth errors and retry after",
       "description": "When lookup or analysis hits a login problem (no token, expired or invalid token, refresh failure, 401), prompt for sign-in immediately instead of only failing. If the app is in the foreground, launch the Sign in with Alto flow; otherwise post a notification that opens it. The episode error dialog also offers a Sign in with Alto button. After a successful sign-in, queued episodes are retried automatically.",
