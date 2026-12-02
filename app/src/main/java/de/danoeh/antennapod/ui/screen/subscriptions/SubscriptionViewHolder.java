@@ -9,9 +9,13 @@ import androidx.cardview.widget.CardView;
 import androidx.recyclerview.widget.RecyclerView;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.net.admark.AdmarkSeriesStats;
+import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.CoverLoader;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
+import de.danoeh.antennapod.ui.preferences.screen.admark.AdmarkSeriesStatsFormatter;
 
 import java.lang.ref.WeakReference;
 import java.text.NumberFormat;
@@ -25,6 +29,7 @@ public class SubscriptionViewHolder extends RecyclerView.ViewHolder {
     public final ImageView selectIcon;
     public final CardView card;
     public final View errorIcon;
+    public final TextView admarkBadge;
     public final WeakReference<Activity> mainActivityRef;
 
     public SubscriptionViewHolder(@NonNull View itemView, Activity mainActivity) {
@@ -37,6 +42,7 @@ public class SubscriptionViewHolder extends RecyclerView.ViewHolder {
         selectIcon = itemView.findViewById(R.id.selectedIcon);
         card = itemView.findViewById(R.id.outerContainer);
         errorIcon = itemView.findViewById(R.id.errorIcon);
+        admarkBadge = itemView.findViewById(R.id.admarkCoverBadge);
         this.mainActivityRef = new WeakReference<>(mainActivity);
     }
 
@@ -83,5 +89,28 @@ public class SubscriptionViewHolder extends RecyclerView.ViewHolder {
         }
         title.setTextSize(textSize);
         fallbackTitle.setTextSize(textSize);
+
+        bindAdmarkBadge(feed);
+    }
+
+    // FORK: admark
+    private void bindAdmarkBadge(Feed feed) {
+        if (admarkBadge == null) {
+            return;
+        }
+        boolean show = feed != null
+                && !feed.isLocalFeed()
+                && AdmarkPreferences.isEnabled()
+                && AdmarkPreferences.isFeedIncluded(feed.getId());
+        if (!show) {
+            admarkBadge.setVisibility(View.GONE);
+            return;
+        }
+        AdmarkSeriesStats stats = AdmarkIntegration.peekSeriesStats(feed);
+        admarkBadge.setText(AdmarkSeriesStatsFormatter.coverBadge(itemView.getContext(), stats));
+        admarkBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        admarkBadge.setVisibility(View.VISIBLE);
+        coverImage.setContentDescription(feed.getTitle() + ". "
+                + AdmarkSeriesStatsFormatter.coverBadgeDescription(itemView.getContext(), stats));
     }
 }
