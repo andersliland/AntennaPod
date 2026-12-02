@@ -108,11 +108,10 @@ public class SubscriptionViewHolder extends RecyclerView.ViewHolder {
         }
         AdmarkSeriesStats stats = AdmarkIntegration.peekSeriesStats(feed);
         admarkBadge.setTextSize(compact ? 8 : 10);
-        String badgeDescription = AdmarkSeriesStatsFormatter.coverBadgeDescription(
-                itemView.getContext(), stats);
         admarkBadge.setText(AdmarkSeriesStatsFormatter.coverBadge(itemView.getContext(), stats));
         admarkBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         admarkBadge.setVisibility(View.VISIBLE);
-        coverImage.setContentDescription(feed.getTitle() + ". " + badgeDescription);
+        coverImage.setContentDescription(feed.getTitle() + ". "
+                + AdmarkSeriesStatsFormatter.coverBadgeDescription(itemView.getContext(), stats));
     }
 }
