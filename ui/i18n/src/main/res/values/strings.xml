@@ -452,6 +452,8 @@
     <string name="synchronization_pref">Synchronization</string>
     <string name="pref_admark_title">admark</string>
     <string name="pref_admark_sum">Self-hosted ad skip timestamps</string>
+    <string name="pref_telemetry_title">Share crash reports</string>
+    <string name="pref_telemetry_sum">Send anonymous crash and error reports so problems can be fixed. No personal data, subscriptions or listening history is sent.</string>
     <string name="pref_admark_enabled_title">Enable admark</string>
     <string name="pref_admark_enabled_sum">Fetch skippable ad ranges from your admark service</string>
     <string name="pref_admark_base_url_title">Service base URL</string>
