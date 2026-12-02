@@ -41,6 +41,6 @@ public class WhatsNewSeenStore {
     }
 
     public void setSuppressed(boolean suppressed) {
-        preferences.edit().putBoolean(KEY_SUPPRESS, suppressed).commit();
+        preferences.edit().putBoolean(KEY_SUPPRESS, suppressed).apply();
     }
 }
