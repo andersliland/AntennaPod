@@ -86,9 +86,7 @@ public final class Telemetry {
                         .post(RequestBody.create(TelemetryPayloads.openpanelTrack(appVersion, Build.VERSION.SDK_INT,
                                 name, properties, now).toString(), JSON))
                         .build();
-                try (Response response = CLIENT.newCall(request).execute()) {
-                    response.close();
-                }
+                CLIENT.newCall(request).execute().close();
             } catch (Exception ignored) {
                 return;
             }
@@ -225,8 +223,6 @@ public final class Telemetry {
     private static void post(String url, String headerName, String headerValue, JSONObject body) throws IOException {
         Request request = new Request.Builder().url(url).header(headerName, headerValue)
                 .post(RequestBody.create(body.toString(), JSON)).build();
-        try (Response response = CLIENT.newCall(request).execute()) {
-            response.close();
-        }
+        CLIENT.newCall(request).execute().close();
     }
 }
