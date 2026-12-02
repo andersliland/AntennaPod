@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="MissingTranslation">
     <string name="admark_series_ranking_title">Ads per series</string>
     <string name="admark_series_ranking_sum">Rank your podcasts by how much of their playtime is ads, and enable or disable analysis for each</string>
     <string name="admark_series_ranking_legend">Ad share = ad time divided by analyzed playtime. Colour is relative to your other series: red = top third (most ads), yellow = middle third, green = lowest third. Grey = fewer than %1$d analyzed episodes, or too few series to compare.</string>
