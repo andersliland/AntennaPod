@@ -79,6 +79,11 @@
             android:title="@string/report_bug_title"
             android:icon="@drawable/ic_bug" />
         <Preference
+            android:key="prefWhatsNew"
+            android:title="@string/whats_new_pref"
+            android:summary="@string/whats_new_pref_sum"
+            android:icon="@drawable/ic_star" />
+        <Preference
             android:key="prefAbout"
             android:title="@string/about_pref"
             android:icon="@drawable/ic_info" />

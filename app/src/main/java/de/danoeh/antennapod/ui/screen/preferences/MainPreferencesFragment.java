@@ -18,6 +18,7 @@ import de.danoeh.antennapod.ui.preferences.screen.AnimatedPreferenceFragment;
 import de.danoeh.antennapod.ui.preferences.screen.ParentalControlDialog;
 import de.danoeh.antennapod.ui.preferences.screen.about.AboutFragment;
 import de.danoeh.antennapod.ui.preferences.screen.bugreport.BugReportFragment;
+import de.danoeh.antennapod.ui.preferences.screen.whatsnew.WhatsNewDialogFragment;
 
 
 public class MainPreferencesFragment extends AnimatedPreferenceFragment {
@@ -33,6 +34,7 @@ public class MainPreferencesFragment extends AnimatedPreferenceFragment {
     private static final String PREF_VIEW_FORUM = "prefViewForum";
     private static final String PREF_SEND_BUG_REPORT = "prefSendBugReport";
     private static final String PREF_CATEGORY_PROJECT = "project";
+    private static final String PREF_WHATS_NEW = "prefWhatsNew";
     private static final String PREF_ABOUT = "prefAbout";
     private static final String PREF_NOTIFICATION = "notifications";
     private static final String PREF_CONTRIBUTE = "prefContribute";
@@ -111,6 +113,10 @@ public class MainPreferencesFragment extends AnimatedPreferenceFragment {
         });
         findPreference(PREF_NOTIFICATION).setOnPreferenceClickListener(preference -> {
             ((PreferenceActivity) getActivity()).openScreen(R.xml.preferences_notifications);
+            return true;
+        });
+        findPreference(PREF_WHATS_NEW).setOnPreferenceClickListener(preference -> {
+            WhatsNewDialogFragment.showHistory((PreferenceActivity) getActivity());
             return true;
         });
         findPreference(PREF_ABOUT).setOnPreferenceClickListener(

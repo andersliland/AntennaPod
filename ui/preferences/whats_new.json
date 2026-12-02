@@ -1,0 +1,236 @@
+{
+  "entries": [
+    {
+      "id": "commit-fix-admark-silence-package-visibility-lint-on-same-app-sign-in-intent",
+      "title": "fix(admark): silence package-visibility lint on same-app sign-in intent",
+      "description": "resolveActivity is only used for the Sign in with Alto action in this package, so Checks can ignore QueryPermissionsNeeded when linting the preferences module.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T08:58:29+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/5b56189236b7768ea0b8aa74ac6c5fe6e6ba7aea"
+    },
+    {
+      "id": "commit-fix-admark-satisfy-notification-permission-lint",
+      "title": "fix(admark): satisfy notification permission lint",
+      "description": "Check POST_NOTIFICATIONS before posting the sign-in notification, and declare the permission plus the Sign in with Alto intent in the module manifest so Checks can run lint on the library.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T08:42:13+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/b45e8e9f3dd9f7308617762f4e62fc009ad9df0c"
+    },
+    {
+      "id": "commit-feat-show-what-s-new-from-fork-history-on-startup",
+      "title": "feat: show What's new from fork history on startup",
+      "description": "A dialog lists unseen fork changes after each update, remembers what was seen, and can be opened again from Settings and About. Entries are generated at build time from git history against upstream AntennaPod and show the Oslo time, git author, and a GitHub link.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T08:33:27+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/cffb534c4ab0b42ccef241fc6299d7863bb52a42"
+    },
+    {
+      "id": "commit-feat-admark-per-series-ad-stats-traffic-light-and-ranking-list",
+      "title": "feat: AdMark per-series ad % stats, traffic light and ranking list",
+      "description": "AdMark: per-series ad stats, traffic light and ranking list",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T09:05:19+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/cf4b39f69ad3810aa4c3a311c8bfe14f6903424f"
+    },
+    {
+      "id": "pr-18",
+      "title": "feat(admark): default per-podcast analysis off and only auto-analyze new episodes",
+      "description": "The include toggle defaulted to on, so every podcast was tracked. Feed refresh treated unplayed episodes as new and auto-submitted them, and playback lookup enqueued analysis when marks were missing.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T07:38:20Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/18"
+    },
+    {
+      "id": "pr-16",
+      "title": "feat(admark): prompt Sign in with Alto on auth errors and retry after",
+      "description": "When lookup or analysis hits a login problem (no token, expired or invalid token, refresh failure, 401), prompt for sign-in immediately instead of only failing. If the app is in the foreground, launch the Sign in with Alto flow; otherwise post a notification that opens it. The episode error dialog also offers a Sign in with Alto button. After a successful sign-in, queued episodes are retried automatically.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-02T06:44:01Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/16"
+    },
+    {
+      "id": "pr-15",
+      "title": "feat(admark): learned mid-episode analysis windows",
+      "description": "Parse analysis_windows and windows-mode suggestions from AdMark. Feed settings now offer Full, Fast (start/end), or Learned windows, show the learned positions, and can reset to the learned snapshot. The suggestion dialog explains a windows recommendation; modes are never switched automatically.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-01T17:29:46Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/15"
+    },
+    {
+      "id": "pr-14",
+      "title": "feat(admark): edges mode toggle and suggestion prompt",
+      "description": "Add a per-podcast switch to analyse only the start and end of episodes, plus Accept / Not now handling for AdMark ad-mode suggestions. The client never changes the mode on its own.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-01T16:20:41Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/14"
+    },
+    {
+      "id": "pr-13",
+      "title": "feat: AdMark coldstart-proxy aware client and detailed technical errors",
+      "description": "AdMark: wait for coldstart proxy and show detailed technical errors",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-01T15:09:45Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/13"
+    },
+    {
+      "id": "pr-12",
+      "title": "fix: run manual podcast refresh immediately",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-01T05:58:13Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/12"
+    },
+    {
+      "id": "commit-feat-admark-reconciliation-skip-stats-and-lifecycle-aware-polling",
+      "title": "feat(admark): reconciliation, skip stats, and lifecycle-aware polling",
+      "description": "Run admark unit tests and a debug smoke build in release.yml before publishing, so a broken develop can no longer ship a release Episode-list badges pause their re-query loop while the activity is stopped (battery + API quota), stagger polls with jitter, and stop after 40 attempts for episodes that never finish analyzing Cap persisted per-episode scan summaries at 250 via an LRU order index (AdmarkKeyLru), pruned on startup; prefs no longer grow forever Reconcile subscriptions: list server-side podcasts and delete ones whose feed no longer exists locally, exposed as a settings action Track skipped ads (count + playback time saved) and show them on the admark settings screen Identify the signed-in account by decoding id token claims; the sign-in row now shows \"Signed in as <account>\" Enqueue auto-analysis on the scan pool with in-flight dedupe instead of the proxy executor, so bulk refreshes cannot block feed routing Player legend shows a wall-clock countdown to the next ad range and the seekbar renders passed ranges dimmed; both read live position Unit tests for AdmarkSkipStats, AdmarkIdToken claims, AdmarkKeyLru and the subscription-list parser",
+      "author": "andersliland",
+      "mergedAt": "2026-11-28T07:22:40+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/5d1c8eb2df85b8b8dbe2aa2f7f8dff22ff7a1c22"
+    },
+    {
+      "id": "commit-feat-admark-streaming-skips-auth-resilience-and-playback-hardening",
+      "title": "feat(admark): streaming skips, auth resilience, and playback hardening",
+      "description": "Auto-skip while streaming: verify canonical audio via a ranged GET of X-Admark-Audio-SHA256 (TTL-cached); skips no longer require downloads Cap the PENDING re-poll loop at 3 attempts with growing delay instead of polling every 15s forever Sign out automatically on invalid_grant refresh failures and record the reason; cache the AuthorizationService per process; clear the error again on successful token refresh and fresh sign-ins Show sign-in status and the last auth error on the admark settings screen Only revert a proxied feed after 3 consecutive refresh failures (AdmarkRevertPolicy); reset the counter on successful refreshes so transient errors stop flapping feed URLs Memoize downloaded-audio SHA-256 by path|size|mtime (LRU, 24 entries) to stop re-hashing whole files on every playback and badge refresh Run episode scans on a 2-thread pool so badge refreshes do not serialize behind playback polling jobs Guard the skip loop: never re-seek the same ad range within 2s when a seek has not taken effect (AdmarkSkipGuard) Explicit 10s/15s HTTP timeouts on all admark API calls with a single retry for idempotent GETs so a hung server cannot stall playback Unit tests for AdmarkSkipGuard and AdmarkRevertPolicy",
+      "author": "andersliland",
+      "mergedAt": "2026-11-27T21:34:42+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/0beebaa371266add77e8d3c8ff785ab7cc3b2253"
+    },
+    {
+      "id": "pr-11",
+      "title": "fix: keep AdMark sign-in stable during concurrent episode polling",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T13:01:44Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/11"
+    },
+    {
+      "id": "pr-10",
+      "title": "feat: show AdMark progress and verified listening badges",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T12:19:43Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/10"
+    },
+    {
+      "id": "commit-fix-keep-alto-sign-in-callback-available-in-module-test-builds",
+      "title": "fix: keep Alto sign-in callback available in module test builds",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T10:51:04+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/e8d26c74b03b4801ca690dd9898441f94f5c2110"
+    },
+    {
+      "id": "commit-fix-rtl-lint-errors-in-preferences-resources",
+      "title": "Fix RTL lint errors in preferences resources",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T10:31:27+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/5749613768e2ad233a63e5fc5dcf98f9e155f4ac"
+    },
+    {
+      "id": "commit-keep-admark-scans-compatible-with-android-23",
+      "title": "Keep AdMark scans compatible with Android 23",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T10:19:08+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/0d232591f660f0501e8d81f214da7b9a0da7593b"
+    },
+    {
+      "id": "commit-enable-admark-after-signing-in-with-alto-from-its-switch",
+      "title": "Enable AdMark after signing in with Alto from its switch",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T10:16:14+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/4017a4319efaceac30b9b57bde4afad6620a12a4"
+    },
+    {
+      "id": "commit-fix-admark-require-verified-audio-before-skipping-ads",
+      "title": "fix(admark): require verified audio before skipping ads",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T09:22:52+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/1f0539c87673b98baa57119f8ec9c29cd224d015"
+    },
+    {
+      "id": "commit-feat-release-describe-changes-in-antennapod-releases",
+      "title": "feat(release): describe changes in AntennaPod releases",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T09:14:02+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/d8e49eae0dd4a12ac846474f5fe4a9a41f86fb12"
+    },
+    {
+      "id": "commit-feat-admark-sign-in-with-alto-for-api-access",
+      "title": "feat(admark): sign in with Alto for API access",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-11-27T08:43:04+01:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/4181d5b0a03c61e2420c307e7e889b2495e8226d"
+    },
+    {
+      "id": "commit-admark-per-podcast-include-toggle-and-scan-badges",
+      "title": "Admark: per-podcast include toggle and scan badges",
+      "description": "Each subscription can be left out of admark. Scanned episodes show an Admark badge in the list and on the episode screen, colored by analysis status. The episode screen also shows the segment count and total ad time.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-10-13T21:36:54+02:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/eb546ab0ee7a3b6d3f213ce7599dc25496fc10b5"
+    },
+    {
+      "id": "commit-add-antennapod-develop-with-a-yellow-icon",
+      "title": "Add AntennaPod Develop with a yellow icon",
+      "description": "Debug installs as AntennaPod Develop beside the black release icon and the original blue app. The empty home screen shows that icon, a fork welcome line, and the version. Makefile and AGENTS.md flash the S21.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-10-13T21:01:16+02:00",
+      "url": "https://github.com/andersliland/AntennaPod/commit/6a54fdbe6ec2b72e35cb1771d4e633f21adb3e58"
+    },
+    {
+      "id": "pr-7",
+      "title": "fix(admark): null-guard AdmarkPreferences before SharedPreferences init",
+      "description": "Unit tests that call deleteFeed can hit AdmarkPreferences before PreferenceStore init; guard all accessors so prefs NPE cannot fail PlayDebug.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-10-13T16:11:20Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/7"
+    },
+    {
+      "id": "pr-6",
+      "title": "Admark: proxied feed + audio API integration",
+      "description": "feat(admark): proxied feed subscriptions with original-URL UI",
+      "author": "Anders Liland",
+      "mergedAt": "2026-10-13T15:14:01Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/6"
+    },
+    {
+      "id": "pr-4",
+      "title": "Release: monotonic fork versionCode + auto-release on develop",
+      "description": "feat(release): monotonic fork versionCode + automatic F-Droid docs",
+      "author": "Anders Liland",
+      "mergedAt": "2026-10-09T12:17:57Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/4"
+    },
+    {
+      "id": "pr-3",
+      "title": "Admark: re-lookup marks when analyze response has no segments",
+      "description": "",
+      "author": "Anders Liland",
+      "mergedAt": "2026-10-05T19:23:58Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/3"
+    },
+    {
+      "id": "pr-2",
+      "title": "fix(admark): align client with alto AdMark API contract",
+      "description": "Align admark client with alto AdMark API contract",
+      "author": "Anders Liland",
+      "mergedAt": "2026-10-05T16:25:28Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/2"
+    },
+    {
+      "id": "pr-1",
+      "title": "Admark ad-skip + Obtainium releases (synced to upstream develop)",
+      "description": "Update screenshots",
+      "author": "Anders Liland",
+      "mergedAt": "2026-10-05T15:59:42Z",
+      "url": "https://github.com/andersliland/AntennaPod/pull/1"
+    }
+  ]
+}
