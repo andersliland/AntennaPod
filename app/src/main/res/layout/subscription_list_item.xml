@@ -50,6 +50,30 @@
                 android:textColor="#fff"
                 tools:text="@sample/episodes.json/data/title" />
 
+
+            <TextView
+                android:id="@+id/admarkCoverBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignStart="@id/coverImage"
+                android:layout_alignBottom="@id/coverImage"
+                android:layout_margin="3dp"
+                android:background="@drawable/bg_admark_cover_badge"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:paddingStart="4dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="2dp"
+                android:shadowColor="#80000000"
+                android:shadowDx="0"
+                android:shadowDy="1"
+                android:shadowRadius="2"
+                android:textColor="@color/white"
+                android:textSize="8sp"
+                android:visibility="gone"
+                tools:text="● AdMark 4.4%"
+                tools:visibility="visible" />
         </RelativeLayout>
 
     </androidx.cardview.widget.CardView>

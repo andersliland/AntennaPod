@@ -20,4 +20,7 @@
     <string name="admark_series_tier_yellow">Some ads</string>
     <string name="admark_series_tier_green">Few ads</string>
     <string name="admark_series_tier_grey">Not rated</string>
+    <string name="admark_cover_badge_label">AdMark</string>
+    <string name="admark_cover_badge_cd">AdMark is on. %1$s. %2$s</string>
+    <string name="admark_cover_badge_cd_no_percent">AdMark is on. %1$s</string>
 </resources>
