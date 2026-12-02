@@ -11,6 +11,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.storage.preferences.AdmarkFeedCallbacks;
 import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
+import de.danoeh.antennapod.net.telemetry.Telemetry;
 
 import java.util.List;
 
@@ -85,6 +86,7 @@ public final class AdmarkIntegration {
     }
 
     public static void reconcileSubscriptions() {
+        Telemetry.track("admark_reconcile", null); // FORK: telemetry
         AdmarkService.getInstance().reconcileSubscriptions();
     }
 
@@ -94,6 +96,7 @@ public final class AdmarkIntegration {
     }
 
     public static void routeAllViaAdmark() {
+        Telemetry.track("admark_route_all", null); // FORK: telemetry
         AdmarkService.getInstance().routeAllViaAdmark();
     }
 
@@ -140,6 +143,7 @@ public final class AdmarkIntegration {
     }
 
     public static void setFeedIncluded(@Nullable Feed feed, boolean included) {
+        Telemetry.track("admark_feed_included", "included", included); // FORK: telemetry
         AdmarkService.getInstance().setFeedIncluded(feed, included);
     }
 
@@ -169,6 +173,7 @@ public final class AdmarkIntegration {
     }
 
     public static void analyzeEpisode(@NonNull FeedItem item, @Nullable AdmarkScanSummary.Listener listener) {
+        Telemetry.track("admark_analyze_episode", null); // FORK: telemetry
         AdmarkService.getInstance().analyzeEpisode(item, listener);
     }
 

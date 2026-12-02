@@ -19,6 +19,7 @@ public class PodcastApp extends Application {
         super.onCreate();
         Thread.setDefaultUncaughtExceptionHandler(new CrashReportExceptionHandler());
         Telemetry.init(this, BuildConfig.VERSION_NAME, !BuildConfig.DEBUG);
+        registerActivityLifecycleCallbacks(new ScreenTracker()); // FORK: telemetry
         RxJavaErrorHandlerSetup.setupRxJavaErrorHandler();
 
         try {

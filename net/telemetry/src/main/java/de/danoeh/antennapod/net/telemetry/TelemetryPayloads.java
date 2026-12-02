@@ -8,6 +8,7 @@ import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.UUID;
@@ -119,5 +120,32 @@ final class TelemetryPayloads {
                     .put("lineno", stack[i].getLineNumber()));
         }
         return frames;
+    }
+
+    /**
+     * An OpenPanel /track body (same protocol as @openpanel/sdk): only the event name, the given
+     * non-personal properties, app version and Android API level. Screen names become __path.
+     */
+    static JSONObject openpanelTrack(String appVersion, int sdkInt, String name, @Nullable JSONObject properties,
+                                     long timestamp) throws JSONException {
+        JSONObject props = new JSONObject();
+        if (properties != null) {
+            Iterator<String> keys = properties.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                Object value = properties.get(key);
+                // "__" keys are OpenPanel fields set by Telemetry itself (e.g. __path), not free text.
+                boolean freeText = value instanceof String && !key.startsWith("__");
+                props.put(key, freeText ? sanitize((String) value) : value);
+            }
+        }
+        props.put("app_version", appVersion).put("sdk_int", sdkInt).put("__timestamp", isoUtc(timestamp));
+        return new JSONObject().put("type", "track")
+                .put("payload", new JSONObject().put("name", name).put("properties", props));
+    }
+
+    /** User-Agent OpenPanel parses for OS/device (no identifiers beyond the model). */
+    static String userAgent(String appVersion, String release, String model) {
+        return "AntennaPod/" + appVersion + " (Linux; Android " + release + "; " + model + ")";
     }
 }

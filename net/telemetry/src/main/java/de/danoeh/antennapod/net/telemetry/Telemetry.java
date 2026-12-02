@@ -22,6 +22,8 @@ import java.util.concurrent.TimeUnit;
 
 public final class Telemetry {
     public static final String PREF_ENABLED = "prefTelemetryEnabled";
+    /** FORK: telemetry. Opt-out switch for anonymous usage statistics (OpenPanel events). */
+    public static final String PREF_USAGE_ENABLED = "prefUsageStatsEnabled";
     private static final String CONFIG_URL = "https://orbit.liland.xyz/api/config";
     private static final String PREFS = "telemetry";
     private static final String KEY_CONFIG = "config";
@@ -54,7 +56,62 @@ public final class Telemetry {
             config = TelemetryConfig.parse(prefs().getString(KEY_CONFIG, null));
             refreshConfig();
             event("app_start", null);
+            track("app_start", null);
         });
+    }
+
+    /**
+     * Anonymous usage event for OpenPanel (e.g. "play", "skip_forward", "admark_ad_skipped").
+     * Properties must not identify the user or what they listen to: no titles, feed or episode URLs or ids.
+     * Dropped when the user turned usage statistics off. Never throws.
+     */
+    public static void track(@NonNull String name, @Nullable JSONObject properties) {
+        if (!isUsageActive()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        EXECUTOR.execute(() -> {
+            try {
+                TelemetryConfig current = config;
+                String url = current == null ? null : current.openpanelTrackUrl();
+                if (url == null) {
+                    return;
+                }
+                Request request = new Request.Builder().url(url)
+                        .header("openpanel-client-id", current.openpanelClientId)
+                        .header("openpanel-sdk-name", "antennapod")
+                        .header("openpanel-sdk-version", appVersion)
+                        .header("User-Agent", TelemetryPayloads.userAgent(appVersion, Build.VERSION.RELEASE,
+                                Build.MODEL))
+                        .post(RequestBody.create(TelemetryPayloads.openpanelTrack(appVersion, Build.VERSION.SDK_INT,
+                                name, properties, now).toString(), JSON))
+                        .build();
+                try (Response response = CLIENT.newCall(request).execute()) {
+                    response.close();
+                }
+            } catch (Exception ignored) {
+                return;
+            }
+        });
+    }
+
+    /** Convenience for a single property. */
+    public static void track(@NonNull String name, @NonNull String key, @NonNull Object value) {
+        try {
+            track(name, new JSONObject().put(key, value));
+        } catch (JSONException ignored) {
+            return;
+        }
+    }
+
+    /** A screen became visible (activity or top-level fragment class name, never its content). */
+    public static void screen(@NonNull String screenName) {
+        try {
+            track("screen_view", new JSONObject().put("__path", "app://antennapod/" + screenName)
+                    .put("screen", screenName));
+        } catch (JSONException ignored) {
+            return;
+        }
     }
 
     public static void reportCrash(@NonNull Throwable throwable) {
@@ -113,6 +170,11 @@ public final class Telemetry {
                 return;
             }
         });
+    }
+
+    private static boolean isUsageActive() {
+        return appContext != null && PreferenceManager.getDefaultSharedPreferences(appContext)
+                .getBoolean(PREF_USAGE_ENABLED, true);
     }
 
     private static boolean isActive() {
