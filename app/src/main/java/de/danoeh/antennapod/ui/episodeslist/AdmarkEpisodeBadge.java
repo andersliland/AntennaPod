@@ -26,6 +26,7 @@ import androidx.annotation.Nullable;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.net.admark.AdmarkAuth;
 import de.danoeh.antennapod.net.admark.AdmarkIntegration;
 import de.danoeh.antennapod.net.admark.AdmarkScanSummary;
 import de.danoeh.antennapod.ui.common.Converter;
@@ -196,7 +197,18 @@ public final class AdmarkEpisodeBadge {
                         }
                     })
                     .setNegativeButton(R.string.close_label, null);
-            if (canRetry) {
+            boolean authProblem = details != null && (details.contains("NOT_SIGNED_IN")
+                    || details.contains("AUTH_REDIRECT")
+                    || details.contains("HTTP 401")
+                    || details.contains("Sign in with Alto")
+                    || details.contains("Alto sign-in")
+                    || details.contains("token refresh"));
+            if (authProblem) {
+                builder.setPositiveButton(R.string.pref_admark_sign_in_title, (dialog, which) -> {
+                    AdmarkIntegration.queueAuthRetry(item);
+                    AdmarkAuth.launchSignIn(activity, false);
+                });
+            } else if (canRetry) {
                 builder.setPositiveButton(R.string.admark_retry, (dialog, which) -> analyze());
             }
             builder.show();

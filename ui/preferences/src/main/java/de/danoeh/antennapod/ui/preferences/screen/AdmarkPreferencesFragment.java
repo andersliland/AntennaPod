@@ -1,8 +1,5 @@
 package de.danoeh.antennapod.ui.preferences.screen;
 
-import android.app.PendingIntent;
-import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.widget.Toast;
@@ -15,10 +12,6 @@ import de.danoeh.antennapod.net.admark.AdmarkAuth;
 import de.danoeh.antennapod.net.admark.AdmarkIntegration;
 import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 import de.danoeh.antennapod.ui.preferences.R;
-import net.openid.appauth.AuthorizationRequest;
-import net.openid.appauth.AuthorizationService;
-import net.openid.appauth.AuthorizationServiceConfiguration;
-import net.openid.appauth.ResponseTypeValues;
 
 public class AdmarkPreferencesFragment extends AnimatedPreferenceFragment {
     @Override
@@ -144,28 +137,7 @@ public class AdmarkPreferencesFragment extends AnimatedPreferenceFragment {
     }
 
     private void startSignIn(boolean enableAfterSignIn) {
-        AuthorizationServiceConfiguration.fetchFromIssuer(Uri.parse(AdmarkAuth.ISSUER),
-                (configuration, error) -> {
-                    if (!isAdded()) {
-                        return;
-                    }
-                    if (configuration == null || error != null) {
-                        Toast.makeText(requireContext(), R.string.pref_admark_sign_in_failed,
-                                Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    AuthorizationRequest request = new AuthorizationRequest.Builder(configuration,
-                            AdmarkAuth.CLIENT_ID, ResponseTypeValues.CODE, AdmarkAuth.REDIRECT_URI)
-                            .setScopes("openid", "email", "profile", "offline_access")
-                            .build();
-                    Intent callback = new Intent(requireContext(), AdmarkAuthCallbackActivity.class);
-                    callback.putExtra(AdmarkAuthCallbackActivity.EXTRA_ENABLE_AFTER_SIGN_IN, enableAfterSignIn);
-                    PendingIntent pending = PendingIntent.getActivity(requireContext(), 0, callback,
-                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-                    AuthorizationService service = new AuthorizationService(requireContext());
-                    service.performAuthorizationRequest(request, pending);
-                    service.dispose();
-                });
+        AdmarkAuth.launchSignIn(requireContext(), enableAfterSignIn);
     }
 
     private void refreshSignInStatus() {

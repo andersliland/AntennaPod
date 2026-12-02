@@ -523,6 +523,10 @@ This will not change automatically. You can switch it back in podcast settings.<
     <string name="admark_detail_failed_reason">%1$s · Failed (%2$s) · Tap for details</string>
     <string name="admark_starting_up">%1$s is starting up, please wait… (%2$d s)</string>
     <string name="admark_error_title">AdMark error details</string>
+    <string name="admark_sign_in_notification_title">Sign in with Alto</string>
+    <string name="admark_sign_in_notification_text">AdMark needs you to sign in again to continue analysis.</string>
+    <string name="notification_channel_admark_auth">AdMark sign-in</string>
+    <string name="notification_channel_admark_auth_description">Prompts you to Sign in with Alto when AdMark needs a session</string>
     <string name="admark_status_title">AdMark status</string>
     <string name="admark_copy_details">Copy</string>
     <string name="admark_retry">Retry</string>

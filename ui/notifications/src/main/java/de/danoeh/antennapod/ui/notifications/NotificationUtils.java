@@ -18,6 +18,7 @@ public class NotificationUtils {
     public static final String CHANNEL_ID_DOWNLOAD_ERROR = "error";
     public static final String CHANNEL_ID_SYNC_ERROR = "sync_error";
     public static final String CHANNEL_ID_EPISODE_NOTIFICATIONS = "episode_notifications";
+    public static final String CHANNEL_ID_ADMARK_AUTH = "admark_auth";
 
     public static final String GROUP_ID_ERRORS = "group_errors";
     public static final String GROUP_ID_NEWS = "group_news";
@@ -38,7 +39,8 @@ public class NotificationUtils {
                 createChannelPlaying(context),
                 createChannelError(context),
                 createChannelSyncError(context),
-                createChannelEpisodeNotification(context));
+                createChannelEpisodeNotification(context),
+                createChannelAdmarkAuth(context));
         mNotificationManager.createNotificationChannelsCompat(channels);
     }
 
@@ -103,6 +105,15 @@ public class NotificationUtils {
                 .setName(c.getString(R.string.notification_channel_new_episode))
                 .setDescription(c.getString(R.string.notification_channel_new_episode_description))
                 .setGroup(GROUP_ID_NEWS)
+                .build();
+    }
+
+    private static NotificationChannelCompat createChannelAdmarkAuth(final Context c) {
+        return new NotificationChannelCompat.Builder(
+                        CHANNEL_ID_ADMARK_AUTH, NotificationManagerCompat.IMPORTANCE_HIGH)
+                .setName(c.getString(R.string.notification_channel_admark_auth))
+                .setDescription(c.getString(R.string.notification_channel_admark_auth_description))
+                .setGroup(GROUP_ID_ERRORS)
                 .build();
     }
 

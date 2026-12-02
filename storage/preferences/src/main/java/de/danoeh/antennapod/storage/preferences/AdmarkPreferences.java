@@ -37,6 +37,8 @@ public abstract class AdmarkPreferences {
     /** Must not start with KEY_SCAN_PREFIX (getScanSummaryKeys matches by prefix). */
     private static final String KEY_SCAN_ERROR_PREFIX = "admarkErr.";
     private static final String KEY_PENDING_FEED_IDS = "pendingProxyFeedIds";
+    /** Episode ids waiting to be retried after a successful Alto sign-in. */
+    private static final String KEY_PENDING_AUTH_ITEM_IDS = "pendingAuthItemIds";
     private static final String KEY_PROXY_STATUS = "proxyStatus";
     private static final String KEY_PROXY_STATUS_DETAIL = "proxyStatusDetail";
     private static final String KEY_MIGRATION_DONE = "proxyMigrationDone";
@@ -254,6 +256,49 @@ public abstract class AdmarkPreferences {
 
     public static boolean hasPendingProxies() {
         return !getPendingFeedIds().isEmpty();
+    }
+
+    public static void addPendingAuthItemId(long itemId) {
+        if (!ready() || itemId <= 0) {
+            return;
+        }
+        Set<String> pending = new HashSet<>(prefs.getStringSet(KEY_PENDING_AUTH_ITEM_IDS, Collections.emptySet()));
+        pending.add(String.valueOf(itemId));
+        prefs.edit().putStringSet(KEY_PENDING_AUTH_ITEM_IDS, pending).apply();
+    }
+
+    public static void removePendingAuthItemId(long itemId) {
+        if (!ready() || itemId <= 0) {
+            return;
+        }
+        Set<String> pending = new HashSet<>(prefs.getStringSet(KEY_PENDING_AUTH_ITEM_IDS, Collections.emptySet()));
+        if (pending.remove(String.valueOf(itemId))) {
+            prefs.edit().putStringSet(KEY_PENDING_AUTH_ITEM_IDS, pending).apply();
+        }
+    }
+
+    public static void clearPendingAuthItemIds() {
+        if (!ready()) {
+            return;
+        }
+        prefs.edit().remove(KEY_PENDING_AUTH_ITEM_IDS).apply();
+    }
+
+    @NonNull
+    public static Set<Long> getPendingAuthItemIds() {
+        if (!ready()) {
+            return Collections.emptySet();
+        }
+        Set<String> pending = prefs.getStringSet(KEY_PENDING_AUTH_ITEM_IDS, Collections.emptySet());
+        Set<Long> ids = new HashSet<>();
+        for (String value : pending) {
+            try {
+                ids.add(Long.parseLong(value));
+            } catch (NumberFormatException ignored) {
+                // skip
+            }
+        }
+        return ids;
     }
 
     public static void setProxyStatus(@NonNull String status, @Nullable String detail) {

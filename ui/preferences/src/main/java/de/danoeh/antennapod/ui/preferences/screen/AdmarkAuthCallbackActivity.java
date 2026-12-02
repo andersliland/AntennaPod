@@ -40,6 +40,7 @@ public class AdmarkAuthCallbackActivity extends Activity {
                         AdmarkPreferences.setEnabled(true);
                     }
                     AdmarkIntegration.routeAllViaAdmark();
+                    AdmarkIntegration.retryPendingAuthFailures();
                 } catch (java.io.IOException saveError) {
                     success = false;
                 }
