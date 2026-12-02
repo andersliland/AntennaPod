@@ -2,7 +2,6 @@ package de.danoeh.antennapod.ui.preferences.screen.whatsnew;
 
 import android.app.ActivityManager;
 import android.app.Dialog;
-import android.app.Instrumentation;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -24,7 +23,7 @@ public class WhatsNewDialogFragment extends DialogFragment {
     private static final String ARG_HISTORY = "history";
 
     public static void showIfNeeded(FragmentActivity activity) {
-        if (isRunningUiTest()
+        if (ActivityManager.isRunningInTestHarness()
                 || new WhatsNewSeenStore(activity).isSuppressed()
                 || activity.getSupportFragmentManager().findFragmentByTag(TAG) != null) {
             return;
@@ -44,24 +43,6 @@ public class WhatsNewDialogFragment extends DialogFragment {
             existing.dismiss();
         }
         newInstance(true).show(activity.getSupportFragmentManager(), TAG);
-    }
-
-    private static boolean isRunningUiTest() {
-        if (ActivityManager.isRunningInTestHarness()) {
-            return true;
-        }
-        try {
-            Class<?> activityThreadClass = Class.forName("android.app.ActivityThread");
-            Object activityThread = activityThreadClass.getMethod("currentActivityThread").invoke(null);
-            if (activityThread == null) {
-                return false;
-            }
-            Object instrumentation = activityThreadClass.getMethod("getInstrumentation").invoke(activityThread);
-            return instrumentation != null
-                    && instrumentation.getClass() != Instrumentation.class;
-        } catch (Exception ignored) {
-            return false;
-        }
     }
 
     private static WhatsNewDialogFragment newInstance(boolean history) {
