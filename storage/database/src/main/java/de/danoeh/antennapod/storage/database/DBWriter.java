@@ -1000,8 +1000,15 @@ public class DBWriter {
         try (Cursor cursor = adapter.getFeedCursorDownloadUrls(false)) {
             if (cursor.moveToFirst()) {
                 do {
-                    if (cursor.getString(1).equals(downloadUrl)) {
-                        feedId = cursor.getLong(0);
+                    long id = cursor.getLong(0);
+                    String url = cursor.getString(1);
+                    // FORK: admark — sync server stores originals; local downloadUrl may be proxied
+                    String admarkOriginal = AdmarkPreferences.getOriginalFeedUrl(id);
+                    String admarkProxied = AdmarkPreferences.getProxiedFeedUrl(id);
+                    if (downloadUrl.equals(url)
+                            || downloadUrl.equals(admarkOriginal)
+                            || downloadUrl.equals(admarkProxied)) {
+                        feedId = id;
                     }
                 } while (cursor.moveToNext());
             }
