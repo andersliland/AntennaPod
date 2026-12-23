@@ -24,7 +24,6 @@ import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.net.common.AntennapodHttpClient;
 import de.danoeh.antennapod.net.common.RedirectChecker;
-import de.danoeh.antennapod.net.common.UrlChecker;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.net.sync.gpoddernet.GpodnetService;
 import de.danoeh.antennapod.net.sync.nextcloud.NextcloudSyncService;
@@ -144,31 +143,36 @@ public class SyncService extends Worker {
     private void syncSubscriptions(ISyncService syncServiceImpl) throws SyncServiceException {
         final long lastSync = SynchronizationSettings.getLastSubscriptionSynchronizationTimestamp();
         EventBus.getDefault().postSticky(new SyncServiceEvent(R.string.sync_status_subscriptions));
-        final List<String> localSubscriptions = DBReader.getFeedListDownloadUrls(true);
+        // FORK: admark — match and upload by original feed URLs, not tokenized proxy downloadUrls
+        final List<Feed> localFeeds = DBReader.getFeedList();
+        final List<String> localMatchUrls = AdmarkSyncUrls.matchUrls(localFeeds);
+        final List<String> localSubscriptions = AdmarkSyncUrls.uploadUrls(localFeeds);
         SubscriptionChanges subscriptionChanges = syncServiceImpl.getSubscriptionChanges(lastSync);
         long newTimeStamp = subscriptionChanges.getTimestamp();
 
-        List<String> queuedRemovedFeeds = synchronizationQueueStorage.getQueuedRemovedFeeds();
-        List<String> queuedAddedFeeds = synchronizationQueueStorage.getQueuedAddedFeeds();
+        List<String> queuedRemovedFeeds = AdmarkSyncUrls.mapToUploadUrls(
+                synchronizationQueueStorage.getQueuedRemovedFeeds());
+        List<String> queuedAddedFeeds = AdmarkSyncUrls.mapToUploadUrls(
+                synchronizationQueueStorage.getQueuedAddedFeeds());
 
         Log.d(TAG, "Downloaded subscription changes: " + subscriptionChanges);
         for (String downloadUrl : subscriptionChanges.getAdded()) {
             if (!downloadUrl.startsWith("http")) { // Also matches https
                 Log.d(TAG, "Skipping url: " + downloadUrl);
                 continue;
-            } else if (UrlChecker.containsUrl(localSubscriptions, downloadUrl)
+            } else if (AdmarkSyncUrls.matchesLocal(localMatchUrls, downloadUrl)
                     || queuedRemovedFeeds.contains(downloadUrl)) {
                 continue;
             }
             String redirectedUrl = RedirectChecker.getNewUrlIfPermanentRedirect(downloadUrl);
             if (redirectedUrl != null
-                    && (UrlChecker.containsUrl(localSubscriptions, redirectedUrl)
+                    && (AdmarkSyncUrls.matchesLocal(localMatchUrls, redirectedUrl)
                         || queuedRemovedFeeds.contains(redirectedUrl))) {
                 continue;
             }
             // If the creator redirected their feed incorrectly, we still try to avoid duplicated subscriptions
             String finalUrl = RedirectChecker.getFinalUrl(downloadUrl);
-            if (UrlChecker.containsUrl(localSubscriptions, finalUrl)
+            if (AdmarkSyncUrls.matchesLocal(localMatchUrls, finalUrl)
                     || queuedRemovedFeeds.contains(finalUrl)) {
                 continue;
             }

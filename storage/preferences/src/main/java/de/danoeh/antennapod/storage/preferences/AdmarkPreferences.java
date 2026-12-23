@@ -240,6 +240,30 @@ public abstract class AdmarkPreferences {
         return downloadUrl == null ? "" : downloadUrl;
     }
 
+    /**
+     * If {@code url} is a stored AdMark proxy download URL, returns the matching original
+     * feed URL. Otherwise returns null.
+     */
+    @Nullable
+    public static String getOriginalUrlForProxied(@Nullable String url) {
+        if (!ready() || TextUtils.isEmpty(url)) {
+            return null;
+        }
+        for (String key : prefs.getAll().keySet()) {
+            if (!key.startsWith(KEY_PROXIED_URL_PREFIX)) {
+                continue;
+            }
+            String proxied = prefs.getString(key, null);
+            if (!url.equals(proxied)) {
+                continue;
+            }
+            String feedId = key.substring(KEY_PROXIED_URL_PREFIX.length());
+            String original = prefs.getString(KEY_ORIGINAL_URL_PREFIX + feedId, null);
+            return TextUtils.isEmpty(original) ? null : original;
+        }
+        return null;
+    }
+
     public static void addPendingFeedId(long feedId) {
         if (!ready() || feedId <= 0) {
             return;
