@@ -904,6 +904,12 @@ public final class AdmarkService {
             AdmarkPreferences.removePendingFeedId(feedId);
             return true;
         }
+        List<AdmarkProxyDedupe.FeedOwnership> ownership = collectFeedOwnership();
+        if (AdmarkProxyDedupe.anotherFeedOwnsUrl(feedId, original, ownership)) {
+            Log.w(TAG, "skip proxy: another feed already owns original URL");
+            AdmarkPreferences.removePendingFeedId(feedId);
+            return true;
+        }
         try {
             long since = AdmarkPreferences.getFeedIncludeSinceMillis(feedId);
             AdmarkSubscriptionResult result = client.registerSubscription(
@@ -920,6 +926,12 @@ public final class AdmarkService {
             String proxied = result.getProxiedFeedUrl();
             if (!TextUtils.isEmpty(result.getOriginalFeedUrl())) {
                 original = result.getOriginalFeedUrl();
+            }
+            if (AdmarkProxyDedupe.anotherFeedOwnsUrl(feedId, original, ownership)
+                    || AdmarkProxyDedupe.anotherFeedOwnsUrl(feedId, proxied, ownership)) {
+                Log.w(TAG, "skip proxy: another feed already owns original or proxy URL");
+                AdmarkPreferences.removePendingFeedId(feedId);
+                return true;
             }
             AdmarkPreferences.putOriginalFeedUrl(feedId, original);
             AdmarkPreferences.putProxiedFeedUrl(feedId, proxied);
@@ -945,6 +957,22 @@ public final class AdmarkService {
             }
             return false;
         }
+    }
+
+    @NonNull
+    private List<AdmarkProxyDedupe.FeedOwnership> collectFeedOwnership() {
+        List<AdmarkProxyDedupe.FeedOwnership> ownership = new ArrayList<>();
+        for (Feed feed : DBReader.getFeedList()) {
+            if (feed == null || feed.isLocalFeed()) {
+                continue;
+            }
+            ownership.add(new AdmarkProxyDedupe.FeedOwnership(
+                    feed.getId(),
+                    feed.getDownloadUrl(),
+                    AdmarkPreferences.getOriginalFeedUrl(feed.getId()),
+                    AdmarkPreferences.getProxiedFeedUrl(feed.getId())));
+        }
+        return ownership;
     }
 
     private void applyProxiedDownloadUrl(long feedId, @Nullable String currentUrl,
