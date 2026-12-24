@@ -333,8 +333,7 @@ public class ItemFragment extends Fragment {
             String length = durationMs >= 3600000
                     ? Converter.getDurationStringLong((int) durationMs)
                     : Converter.getDurationStringShort((int) durationMs, false);
-            row.setText(getString(R.string.admark_ad_segment_row, index, start, end)
-                    + " · " + length);
+            row.setText(getString(R.string.admark_ad_segment_row, index, start, end, length));
             row.setOnClickListener(v -> seekToAd(seekRange));
             viewBinding.admarkAdList.addView(row);
             index++;

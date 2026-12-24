@@ -104,8 +104,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:visibility="gone"
-                    style="@style/AntennaPod.TextView.ListItemSecondaryTitle"
                     android:text="@string/admark_seek_hint"
+                    style="@style/AntennaPod.TextView.ListItemSecondaryTitle"
                     tools:visibility="visible" />
 
                 <LinearLayout

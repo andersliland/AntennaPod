@@ -245,7 +245,11 @@ public final class AdmarkEpisodeBadge {
                     }
                     String start = Converter.getDurationStringShort((int) range.getStartMs(), false);
                     String end = Converter.getDurationStringShort((int) range.getEndMs(), false);
-                    labels.add(activity.getString(R.string.admark_ad_segment_row, index, start, end));
+                    long durationMs = Math.max(0, range.getEndMs() - range.getStartMs());
+                    String length = durationMs >= 3600000
+                            ? Converter.getDurationStringLong((int) durationMs)
+                            : Converter.getDurationStringShort((int) durationMs, false);
+                    labels.add(activity.getString(R.string.admark_ad_segment_row, index, start, end, length));
                     valid.add(range);
                     index++;
                 }

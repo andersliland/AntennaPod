@@ -530,7 +530,8 @@ This will not change automatically. You can switch it back in podcast settings.<
     <string name="admark_starting_up">%1$s is starting up, please wait… (%2$d s)</string>
     <string name="admark_statistics_label">Ads</string>
     <string name="admark_statistics_disabled">Enable AdMark in Settings to see ad stats.</string>
-    <string name="admark_ad_segment_row">Ad %1$d · %2$s–%3$s</string>
+    <string name="admark_statistics_series_value">%1$s · %2$s</string>
+    <string name="admark_ad_segment_row">Ad %1$d · %2$s–%3$s · %4$s</string>
     <string name="admark_in_ad">In ad · ends in %s</string>
     <string name="admark_toolbar_chip">%1$s ads</string>
     <string name="admark_seek_hint">Tap an ad to jump to it</string>
@@ -1172,7 +1173,6 @@ This will not change automatically. You can switch it back in podcast settings.<
     <string name="wearos_on_watch" tools:ignore="UnusedResources">On watch</string>
     <string name="admark_analyze_episode">Analyze with AdMark</string>
     <string name="admark_submitting">AdMark · requesting analysis…</string>
-    <string name="admark_ready">AdMark · Ready to listen</string>
     <string name="admark_no_ads">AdMark · No ads found</string>
     <string name="admark_queued">AdMark · queued</string>
     <string name="admark_running">AdMark · analyzing</string>

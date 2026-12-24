@@ -177,9 +177,10 @@ public class AdmarkStatisticsFragment extends Fragment {
             int color = AdmarkSeriesStatsFormatter.color(stats.getTier());
             chip.setTextColor(color);
             if (stats.hasData()) {
-                value.setText(AdmarkSeriesStats.formatPercent(stats.getAdPercent())
-                        + " · " + itemView.getContext().getString(
-                                AdmarkSeriesStatsFormatter.tierLabel(stats.getTier())));
+                value.setText(itemView.getContext().getString(R.string.admark_statistics_series_value,
+                        AdmarkSeriesStats.formatPercent(stats.getAdPercent()),
+                        itemView.getContext().getString(
+                                AdmarkSeriesStatsFormatter.tierLabel(stats.getTier()))));
             } else {
                 value.setText(R.string.admark_series_tier_grey);
             }
