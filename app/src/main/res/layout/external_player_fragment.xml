@@ -68,12 +68,10 @@
 
     </LinearLayout>
 
-    <com.google.android.material.progressindicator.LinearProgressIndicator
+    <de.danoeh.antennapod.ui.screen.playback.audio.AdmarkMiniProgressView
         android:id="@+id/episodeProgress"
         android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:indeterminate="false"
-        app:trackStopIndicatorSize="0dp"
-        tools:progress="100" />
+        android:layout_height="6dp"
+        tools:ignore="UnusedAttribute" />
 
 </LinearLayout>

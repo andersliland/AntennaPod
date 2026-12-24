@@ -39,6 +39,7 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.net.admark.AdmarkSeriesStats;
 import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 import de.danoeh.antennapod.ui.preferences.screen.admark.AdmarkSeriesStatsFormatter;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -103,6 +104,8 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
     private Disposable disposable;
     private FeedItemListFragmentBinding viewBinding;
     private Pair<Integer, Integer> scrollPosition = null;
+    private String admarkToolbarChip = null;
+    private boolean feedHeaderCollapsed = false;
 
     /**
      * Creates new ItemlistFragment which shows the Feeditems of a specific
@@ -170,7 +173,9 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
                 if (feed == null) {
                     return;
                 }
+                feedHeaderCollapsed = isCollapsed;
                 viewBinding.toolbar.setTitle(isCollapsed ? feed.getTitle() : "");
+                viewBinding.toolbar.setSubtitle(isCollapsed ? admarkToolbarChip : null);
             }
         });
 
@@ -471,6 +476,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         if (feed == null || feed.isLocalFeed() || feed.getState() != Feed.STATE_SUBSCRIBED
                 || !AdmarkPreferences.isEnabled()) {
             statsView.setVisibility(View.GONE);
+            admarkToolbarChip = null;
+            if (feedHeaderCollapsed) {
+                viewBinding.toolbar.setSubtitle(null);
+            }
             return;
         }
         final Feed requested = feed;
@@ -480,6 +489,15 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             }
             statsView.setText(AdmarkSeriesStatsFormatter.full(requireContext(), stats));
             statsView.setVisibility(View.VISIBLE);
+            if (stats.hasData()) {
+                admarkToolbarChip = getString(R.string.admark_toolbar_chip,
+                        AdmarkSeriesStats.formatPercent(stats.getAdPercent()));
+            } else {
+                admarkToolbarChip = getString(R.string.admark_cover_badge_label);
+            }
+            if (feedHeaderCollapsed) {
+                viewBinding.toolbar.setSubtitle(admarkToolbarChip);
+            }
         });
     }
 

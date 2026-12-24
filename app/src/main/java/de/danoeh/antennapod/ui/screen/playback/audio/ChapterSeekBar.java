@@ -124,7 +124,7 @@ public class ChapterSeekBar extends androidx.appcompat.widget.AppCompatSeekBar {
                 // Ranges the playhead already passed render dimmed
                 Paint paint = currentPositionMs >= 0 && currentPositionMs >= range.getEndMs()
                         ? paintAdsPassed : paintAds;
-                canvas.drawRect(left, top - density, right, bottom + density, paint);
+                canvas.drawRect(left, top - density * 3.5f, right, bottom + density * 3.5f, paint);
             }
             canvas.restoreToCount(saveCount);
         }

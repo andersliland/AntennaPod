@@ -6,7 +6,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import androidx.fragment.app.Fragment;
 import com.bumptech.glide.Glide;
@@ -19,6 +18,8 @@ import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.MediaType;
+import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.net.admark.AdmarkSkipRange;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.PlaybackServiceInterface;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
@@ -26,6 +27,8 @@ import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.ui.episodes.ImageResourceUtils;
 import de.danoeh.antennapod.ui.screen.playback.PlayButton;
+
+import java.util.List;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.disposables.Disposable;
@@ -44,7 +47,7 @@ public class ExternalPlayerFragment extends Fragment {
     private TextView txtvTitle;
     private PlayButton butPlay;
     private TextView feedName;
-    private ProgressBar progressBar;
+    private AdmarkMiniProgressView progressBar;
     private Disposable disposable;
     private FeedMedia currentMedia;
 
@@ -106,7 +109,10 @@ public class ExternalPlayerFragment extends Fragment {
         if (event.getPosition() == FeedMedia.INVALID_TIME || event.getDuration() == FeedMedia.INVALID_TIME) {
             return;
         }
-        progressBar.setProgress((int) ((double) event.getPosition() / event.getDuration() * 100));
+        progressBar.setProgressFraction((float) event.getPosition() / (float) event.getDuration());
+        List<AdmarkSkipRange> ranges = AdmarkIntegration.getPlaybackRanges(
+                currentMedia == null ? null : currentMedia.getItem());
+        progressBar.setAdRanges(ranges, event.getDuration());
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

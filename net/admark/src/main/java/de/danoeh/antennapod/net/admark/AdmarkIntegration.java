@@ -193,6 +193,16 @@ public final class AdmarkIntegration {
         return AdmarkService.getInstance().getPlaybackRanges(item);
     }
 
+    @NonNull
+    public static List<AdmarkSkipRange> getCachedRanges(@Nullable FeedItem item) {
+        return AdmarkService.getInstance().getCachedRanges(item);
+    }
+
+    public static void loadRangesForDisplay(@Nullable FeedItem item,
+                                            @NonNull AdmarkService.RangesListener listener) {
+        AdmarkService.getInstance().loadRangesForDisplay(item, listener);
+    }
+
     public static boolean tracks(@Nullable FeedItem item) {
         if (item == null || item.getMedia() == null || !AdmarkPreferences.isEnabled()) {
             return false;
