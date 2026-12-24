@@ -29,8 +29,13 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.net.admark.AdmarkAuth;
 import de.danoeh.antennapod.net.admark.AdmarkIntegration;
 import de.danoeh.antennapod.net.admark.AdmarkScanSummary;
+import de.danoeh.antennapod.net.admark.AdmarkSkipRange;
+import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.ui.common.Converter;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public final class AdmarkEpisodeBadge {
     private static final String TAG = "AdmarkEpisodeBadge";
@@ -125,9 +130,21 @@ public final class AdmarkEpisodeBadge {
             boolean canDownload = summary != null && summary.getStatus() == AdmarkScanSummary.Status.READY
                     && !summary.isAudioReady() && AdmarkIntegration.tracks(item);
             boolean failed = summary != null && summary.getStatus() == AdmarkScanSummary.Status.FAILED;
-            anchor.setOnClickListener(failed ? v -> showErrorDetails(summary, canAnalyze)
-                    : canAnalyze ? v -> analyze() : canDownload ? v -> downloadAudio() : null);
-            anchor.setClickable(failed || canAnalyze || canDownload);
+            boolean canShowAds = summary != null && summary.getStatus() == AdmarkScanSummary.Status.READY
+                    && summary.isAudioReady() && summary.getSegmentCount() > 0
+                    && item.getMedia() != null;
+            if (failed) {
+                anchor.setOnClickListener(v -> showErrorDetails(summary, canAnalyze));
+            } else if (canAnalyze) {
+                anchor.setOnClickListener(v -> analyze());
+            } else if (canDownload) {
+                anchor.setOnClickListener(v -> downloadAudio());
+            } else if (canShowAds) {
+                anchor.setOnClickListener(v -> showAdSegments());
+            } else {
+                anchor.setOnClickListener(null);
+            }
+            anchor.setClickable(failed || canAnalyze || canDownload || canShowAds);
             anchor.setOnLongClickListener(summary == null ? null : v -> {
                 showErrorDetails(summary, canAnalyze);
                 return true;
@@ -212,6 +229,46 @@ public final class AdmarkEpisodeBadge {
                 builder.setPositiveButton(R.string.admark_retry, (dialog, which) -> analyze());
             }
             builder.show();
+        }
+
+        void showAdSegments() {
+            AdmarkIntegration.loadRangesForDisplay(item, ranges -> {
+                if (!current() || ranges.isEmpty()) {
+                    return;
+                }
+                List<String> labels = new ArrayList<>();
+                List<AdmarkSkipRange> valid = new ArrayList<>();
+                int index = 1;
+                for (AdmarkSkipRange range : ranges) {
+                    if (!range.isValid()) {
+                        continue;
+                    }
+                    String start = Converter.getDurationStringShort((int) range.getStartMs(), false);
+                    String end = Converter.getDurationStringShort((int) range.getEndMs(), false);
+                    long durationMs = Math.max(0, range.getEndMs() - range.getStartMs());
+                    String length = durationMs >= 3600000
+                            ? Converter.getDurationStringLong((int) durationMs)
+                            : Converter.getDurationStringShort((int) durationMs, false);
+                    labels.add(activity.getString(R.string.admark_ad_segment_row, index, start, end, length));
+                    valid.add(range);
+                    index++;
+                }
+                if (valid.isEmpty()) {
+                    return;
+                }
+                new MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.admark_seek_hint)
+                        .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                            if (item.getMedia() == null) {
+                                return;
+                            }
+                            new PlaybackServiceStarter(activity, item.getMedia())
+                                    .withStartPosition(valid.get(which).getStartMs())
+                                    .start();
+                        })
+                        .setNegativeButton(R.string.close_label, null)
+                        .show();
+            });
         }
 
         void downloadAudio() {
@@ -314,8 +371,7 @@ public final class AdmarkEpisodeBadge {
         }
         if (badge != null) {
             badge.setVisibility(View.VISIBLE);
-            badge.setText(scan.getStatus() == AdmarkScanSummary.Status.READY && scan.isAudioReady()
-                    ? context.getString(R.string.admark_ready) : detailText(context, scan));
+            badge.setText(listBadgeText(context, scan));
             badge.setTextColor(ThemeUtils.getColorFromAttr(context, R.attr.colorOnSurface));
             badge.setContentDescription(text);
             float density = badge.getResources().getDisplayMetrics().density;
@@ -333,6 +389,27 @@ public final class AdmarkEpisodeBadge {
     }
 
     @NonNull
+    private static String listBadgeText(@NonNull Context context, @NonNull AdmarkScanSummary scan) {
+        if (scan.getStatus() == AdmarkScanSummary.Status.READY && scan.isAudioReady()) {
+            int count = scan.getSegmentCount();
+            if (count == 0) {
+                return context.getString(R.string.admark_badge_no_ads);
+            }
+            return context.getString(R.string.admark_badge_count, count, formatAdTime(scan.getTotalAdMs()));
+        }
+        return detailText(context, scan);
+    }
+
+    @NonNull
+    private static String formatAdTime(long totalAdMs) {
+        int ms = (int) Math.min(Math.max(0, totalAdMs), Integer.MAX_VALUE);
+        if (ms >= 3600000) {
+            return Converter.getDurationStringLong(ms);
+        }
+        return Converter.getDurationStringShort(ms, false);
+    }
+
+    @NonNull
     private static String detailText(@NonNull Context context, @NonNull AdmarkScanSummary scan) {
         String badge = context.getString(R.string.admark_badge);
         if (scan.getStatus() == AdmarkScanSummary.Status.READY) {
@@ -345,9 +422,7 @@ public final class AdmarkEpisodeBadge {
             }
             String segments = context.getResources().getQuantityString(
                     R.plurals.admark_segments, count, count);
-            String time = Converter.getDurationStringLong(
-                    (int) Math.min(scan.getTotalAdMs(), Integer.MAX_VALUE));
-            return context.getString(R.string.admark_detail_ready, badge, segments, time);
+            return context.getString(R.string.admark_detail_ready, badge, segments, formatAdTime(scan.getTotalAdMs()));
         }
         if (scan.isStarting()) {
             long seconds = Math.max(0, scan.getStartingElapsedMs() / 1000);

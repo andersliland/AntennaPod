@@ -15,10 +15,14 @@ android {
 dependencies {
     implementation project(":event")
     implementation project(":model")
+    implementation project(":net:admark")
     implementation project(':storage:database')
+    implementation project(":storage:preferences")
     implementation project(":ui:app-start-intent")
     implementation project(":ui:common")
     implementation project(":ui:echo")
+    implementation project(":ui:i18n")
+    implementation project(":ui:preferences")
 
     annotationProcessor libs.androidx.annotation
     implementation libs.androidx.appcompat

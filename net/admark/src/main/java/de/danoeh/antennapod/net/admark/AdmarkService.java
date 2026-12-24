@@ -869,6 +869,36 @@ public final class AdmarkService {
         return Collections.emptyList();
     }
 
+    public interface RangesListener {
+        void onRanges(@NonNull List<AdmarkSkipRange> ranges);
+    }
+
+    public void loadRangesForDisplay(@Nullable FeedItem item, @NonNull RangesListener listener) {
+        if (!canLookup(item)) {
+            mainHandler.post(() -> listener.onRanges(Collections.emptyList()));
+            return;
+        }
+        List<AdmarkSkipRange> cached = getCachedRanges(item);
+        if (!cached.isEmpty()) {
+            mainHandler.post(() -> listener.onRanges(cached));
+            return;
+        }
+        final FeedItem requested = item;
+        executor.execute(() -> {
+            List<AdmarkSkipRange> ranges = Collections.emptyList();
+            try {
+                AdmarkEpisodeMarks marks = ensureMarksInternal(requested, false, false);
+                if (marks.hasSkippableRanges()) {
+                    ranges = marks.getRanges();
+                }
+            } catch (Exception e) {
+                Log.d(TAG, "loadRangesForDisplay failed: " + e.getMessage());
+            }
+            final List<AdmarkSkipRange> result = ranges;
+            mainHandler.post(() -> listener.onRanges(result));
+        });
+    }
+
     public void invalidate(@Nullable FeedItem item) {
         if (item != null) {
             cache.remove(cacheKey(item));

@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.bumptech.glide.Glide;
@@ -58,6 +59,9 @@ import de.danoeh.antennapod.ui.common.DateFormatter;
 import de.danoeh.antennapod.ui.common.ImagePlaceholder;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
 import de.danoeh.antennapod.ui.episodes.ImageResourceUtils;
+import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.net.admark.AdmarkSkipRange;
+import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.ui.episodeslist.AdmarkEpisodeBadge;
 import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -69,6 +73,7 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -276,9 +281,76 @@ public class ItemFragment extends Fragment {
         Activity activity = getActivity();
         if (activity != null) {
             AdmarkEpisodeBadge.bind(null, viewBinding.txtvAdmark, item, activity,
-                    id -> this.item != null && this.item.getId() == id, null);
+                    id -> this.item != null && this.item.getId() == id, this::refreshAdmarkAdList);
         }
+        refreshAdmarkAdList();
         updateButtons();
+    }
+
+    private void refreshAdmarkAdList() {
+        if (viewBinding == null || item == null) {
+            return;
+        }
+        viewBinding.admarkAdList.removeAllViews();
+        viewBinding.admarkAdList.setVisibility(View.GONE);
+        viewBinding.txtvAdmarkHint.setVisibility(View.GONE);
+        if (!AdmarkIntegration.tracks(item)) {
+            return;
+        }
+        final FeedItem requested = item;
+        AdmarkIntegration.loadRangesForDisplay(requested, ranges -> {
+            if (viewBinding == null || item != requested || getContext() == null) {
+                return;
+            }
+            bindAdmarkAdList(ranges);
+        });
+    }
+
+    private void bindAdmarkAdList(@NonNull List<AdmarkSkipRange> ranges) {
+        viewBinding.admarkAdList.removeAllViews();
+        if (ranges.isEmpty()) {
+            viewBinding.admarkAdList.setVisibility(View.GONE);
+            viewBinding.txtvAdmarkHint.setVisibility(View.GONE);
+            return;
+        }
+        viewBinding.txtvAdmarkHint.setVisibility(View.VISIBLE);
+        viewBinding.admarkAdList.setVisibility(View.VISIBLE);
+        int index = 1;
+        for (AdmarkSkipRange range : ranges) {
+            if (!range.isValid()) {
+                continue;
+            }
+            final AdmarkSkipRange seekRange = range;
+            TextView row = new TextView(getContext());
+            row.setMinHeight((int) (48 * getResources().getDisplayMetrics().density));
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setTextColor(ThemeUtils.getColorFromAttr(getContext(), R.attr.colorPrimary));
+            row.setClickable(true);
+            row.setFocusable(true);
+            String start = Converter.getDurationStringShort((int) range.getStartMs(), false);
+            String end = Converter.getDurationStringShort((int) range.getEndMs(), false);
+            long durationMs = Math.max(0, range.getEndMs() - range.getStartMs());
+            String length = durationMs >= 3600000
+                    ? Converter.getDurationStringLong((int) durationMs)
+                    : Converter.getDurationStringShort((int) durationMs, false);
+            row.setText(getString(R.string.admark_ad_segment_row, index, start, end, length));
+            row.setOnClickListener(v -> seekToAd(seekRange));
+            viewBinding.admarkAdList.addView(row);
+            index++;
+        }
+        if (viewBinding.admarkAdList.getChildCount() == 0) {
+            viewBinding.admarkAdList.setVisibility(View.GONE);
+            viewBinding.txtvAdmarkHint.setVisibility(View.GONE);
+        }
+    }
+
+    private void seekToAd(@NonNull AdmarkSkipRange range) {
+        if (item == null || item.getMedia() == null || getContext() == null) {
+            return;
+        }
+        new PlaybackServiceStarter(getContext(), item.getMedia())
+                .withStartPosition(range.getStartMs())
+                .start();
     }
 
     private void updateButtons() {

@@ -382,17 +382,27 @@ public class AudioPlayerFragment extends Fragment implements
         if (currentMedia != null && !adRangesForLegend.isEmpty()) {
             admarkLegend.setVisibility(View.VISIBLE);
             long nextAdStartMs = -1;
+            long currentAdEndMs = -1;
             for (AdmarkSkipRange range : adRangesForLegend) {
-                if (range.isValid() && range.getStartMs() > event.getPosition()
+                if (!range.isValid()) {
+                    continue;
+                }
+                if (range.contains(event.getPosition())) {
+                    currentAdEndMs = range.getEndMs();
+                }
+                if (range.getStartMs() > event.getPosition()
                         && (nextAdStartMs < 0 || range.getStartMs() < nextAdStartMs)) {
                     nextAdStartMs = range.getStartMs();
                 }
             }
-            if (nextAdStartMs >= 0) {
-                // Countdown in wall-clock time: playback speed shrinks it
+            if (currentAdEndMs >= 0) {
+                long untilEndMs = Math.max(0, (long) ((currentAdEndMs - event.getPosition()) / playbackSpeed));
+                admarkLegend.setText(getString(R.string.admark_in_ad,
+                        Converter.getDurationStringShort((int) untilEndMs, false)));
+            } else if (nextAdStartMs >= 0) {
                 long untilAdMs = Math.max(0, (long) ((nextAdStartMs - event.getPosition()) / playbackSpeed));
                 admarkLegend.setText(getString(R.string.admark_next_ad_in,
-                        Converter.getDurationStringLong((int) untilAdMs)));
+                        Converter.getDurationStringShort((int) untilAdMs, false)));
             } else {
                 admarkLegend.setText(R.string.admark_legend_done);
             }

@@ -97,7 +97,23 @@
                     android:gravity="center_vertical"
                     android:visibility="gone"
                     style="@style/AntennaPod.TextView.ListItemSecondaryTitle"
-                    tools:text="Admark · 2 ad segments · 00:01:12" />
+                    tools:text="Admark · 2 ad segments · 00:04:12" />
+
+                <TextView
+                    android:id="@+id/txtvAdmarkHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    android:text="@string/admark_seek_hint"
+                    style="@style/AntennaPod.TextView.ListItemSecondaryTitle"
+                    tools:visibility="visible" />
+
+                <LinearLayout
+                    android:id="@+id/admarkAdList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
 
             </LinearLayout>
 
