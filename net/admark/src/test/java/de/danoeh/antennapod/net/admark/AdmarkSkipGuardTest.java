@@ -52,4 +52,12 @@ public class AdmarkSkipGuardTest {
     public void noPreviousSkipNeverSuppresses() {
         assertEquals(15000, AdmarkSkipGuard.decide(Arrays.asList(INTRO), 12000, 15000, 0, 100));
     }
+
+    @Test
+    public void skipIsRecordedOncePerRangeEnd() {
+        assertEquals(true, AdmarkSkipGuard.shouldRecordSkip(15000, 0));
+        assertEquals(false, AdmarkSkipGuard.shouldRecordSkip(15000, 15000));
+        assertEquals(true, AdmarkSkipGuard.shouldRecordSkip(645000, 15000));
+        assertEquals(false, AdmarkSkipGuard.shouldRecordSkip(-1, 0));
+    }
 }

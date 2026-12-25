@@ -24,9 +24,9 @@ public class AdmarkScanSummaryTest {
     @Test
     public void missingIsNotAVisibleScan() {
         AdmarkEpisodeMarks marks = AdmarkEpisodeMarks.missing();
-        assertEquals("MISSING|0|0", AdmarkScanSummary.encode(marks));
-        assertNull(AdmarkScanSummary.parse(AdmarkScanSummary.encode(marks)));
+        assertNull(AdmarkScanSummary.encode(marks));
         assertNull(AdmarkScanSummary.fromMarks(marks));
+        assertNull(AdmarkScanSummary.parse("MISSING|0|0"));
     }
 
     @Test

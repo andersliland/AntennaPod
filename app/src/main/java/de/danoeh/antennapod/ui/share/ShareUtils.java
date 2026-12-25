@@ -16,6 +16,7 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.net.admark.AdmarkIntegration;
 
 /** Utility methods for sharing data */
 public class ShareUtils {
@@ -36,13 +37,15 @@ public class ShareUtils {
 
     public static void shareFeedLink(Context context, Feed feed) {
         String text = feed.getTitle() + "\n\n"
-                + "https://antennapod.org/deeplink/subscribe/?url=" + obfuscateUrl(feed.getDownloadUrl())
+                + "https://antennapod.org/deeplink/subscribe/?url="
+                + obfuscateUrl(AdmarkIntegration.getDisplayFeedUrl(feed))
                 + "&title=" + URLEncoder.encode(feed.getTitle());
         shareLink(context, text);
     }
 
     public static String getEpisodeDeepLink(FeedItem item, boolean withPosition) {
-        String link = "https://antennapod.org/deeplink/episode?url=" + obfuscateUrl(item.getFeed().getDownloadUrl());
+        String link = "https://antennapod.org/deeplink/episode?url="
+                + obfuscateUrl(AdmarkIntegration.getDisplayFeedUrl(item.getFeed()));
         if (item.getFeed().getTitle() != null) {
             link += "&title=" + Uri.encode(item.getFeed().getTitle());
         }

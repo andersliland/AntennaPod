@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
 final class TelemetryPayloads {
     private static final Pattern URL = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*://\\S+");
     private static final Pattern EMAIL = Pattern.compile("\\S+@\\S+\\.\\S+");
-    private static final Pattern HOST = Pattern.compile("\\b[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+\\b");
+    private static final Pattern HOST = Pattern.compile(
+            "\\b(?=\\S*[a-zA-Z])[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)*\\.[a-zA-Z]{2,}\\b");
     private static final int MAX_MESSAGE = 300;
     private static final int MAX_FRAMES = 50;
 

@@ -15,6 +15,7 @@ import de.danoeh.antennapod.databinding.DownloadLogDetailsDialogBinding;
 import de.danoeh.antennapod.model.download.DownloadResult;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.net.admark.AdmarkIntegration;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.appstartintent.OnlineFeedviewActivityStarter;
@@ -118,7 +119,7 @@ public class DownloadLogDetailsDialog extends DialogFragment {
                 feed = DBReader.getFeed(downloadResult.getFeedfileId(), false, 0, 0);
                 if (feed != null) {
                     podcastName = feed.getTitle();
-                    url = feed.getDownloadUrl();
+                    url = AdmarkIntegration.getDisplayFeedUrl(feed);
                 } else {
                     podcastName = downloadResult.getTitle();
                 }

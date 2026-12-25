@@ -110,7 +110,7 @@ public class ExternalPlayerFragment extends Fragment {
             return;
         }
         progressBar.setProgressFraction((float) event.getPosition() / (float) event.getDuration());
-        List<AdmarkSkipRange> ranges = AdmarkIntegration.getPlaybackRanges(
+        List<AdmarkSkipRange> ranges = AdmarkIntegration.getDisplayRanges(
                 currentMedia == null ? null : currentMedia.getItem());
         progressBar.setAdRanges(ranges, event.getDuration());
     }

@@ -52,6 +52,8 @@ public class AdmarkPreferencesFragment extends AnimatedPreferenceFragment {
                 AdmarkPreferences.setEnabled(on);
                 if (on) {
                     AdmarkIntegration.routeAllViaAdmark();
+                } else {
+                    AdmarkIntegration.disableAndRevertProxies();
                 }
                 refreshProxyStatus();
                 return true;

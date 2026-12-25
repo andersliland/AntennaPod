@@ -180,6 +180,36 @@ public final class AdmarkService {
         AdmarkProxyWorker.enqueueMigrate(appContext);
     }
 
+    public void disableAndRevertProxies() {
+        if (appContext != null) {
+            AdmarkProxyWorker.cancelAll(appContext);
+        }
+        List<Feed> feeds = DBReader.getFeedList();
+        for (Feed feed : feeds) {
+            if (feed == null) {
+                continue;
+            }
+            long feedId = feed.getId();
+            String original = AdmarkPreferences.getOriginalFeedUrl(feedId);
+            if (TextUtils.isEmpty(original)) {
+                AdmarkPreferences.clearProxyMapping(feedId);
+                continue;
+            }
+            String current = feed.getDownloadUrl();
+            try {
+                if (!TextUtils.isEmpty(current) && !original.equals(current)) {
+                    DBWriter.updateFeedDownloadURL(current, original).get();
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "disable revert failed: " + e.getMessage());
+            }
+            AdmarkPreferences.clearProxyMapping(feedId);
+        }
+        AdmarkPreferences.setMigrationDone(false);
+        AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_IDLE, "AdMark disabled");
+        invalidateAllMarks();
+    }
+
     public boolean migrateAllSubscriptions(@NonNull Context context) {
         if (!AdmarkPreferences.isEnabled()) {
             return true;
@@ -553,7 +583,8 @@ public final class AdmarkService {
         if (summary == null) {
             return null;
         }
-        summary = summary.withAudioReady(signature != null && signature.equals(verifiedAudio.get(item.getId())));
+        boolean localReady = signature != null && signature.equals(verifiedAudio.get(item.getId()));
+        summary = summary.withAudioReady(localReady || isStreamVerifiedFresh(item.getId()));
         if (summary.getStatus() == AdmarkScanSummary.Status.FAILED) {
             String[] error = splitError(AdmarkPreferences.getScanError(key));
             if (error != null) {
@@ -667,13 +698,13 @@ public final class AdmarkService {
         AdmarkScanSummary summary = AdmarkScanSummary.fromMarks(marks);
         if (summary != null && summary.getStatus() == AdmarkScanSummary.Status.READY) {
             String signature = audioSignature(item);
-            boolean ready = signature != null && audioShaMatches(item, marks);
-            if (ready) {
+            boolean localReady = signature != null && audioShaMatches(item, marks);
+            if (localReady) {
                 verifiedAudio.put(item.getId(), signature);
             } else {
                 verifiedAudio.remove(item.getId());
             }
-            return summary.withAudioReady(ready);
+            return summary.withAudioReady(localReady || isStreamVerifiedFresh(item.getId()));
         }
         return summary;
     }
@@ -753,7 +784,8 @@ public final class AdmarkService {
 
     @Nullable
     public String getCanonicalAudioUrl(@Nullable FeedItem item) {
-        if (!canLookup(item) || item.getFeed() == null || TextUtils.isEmpty(item.getItemIdentifier())) {
+        if (!canLookup(item) || item.getFeed() == null || TextUtils.isEmpty(item.getItemIdentifier())
+                || !AdmarkPreferences.isFeedIncluded(item.getFeedId())) {
             return null;
         }
         String base = AdmarkPreferences.getBaseUrl();
@@ -776,6 +808,13 @@ public final class AdmarkService {
                 if (TextUtils.isEmpty(token) && result.getProxiedFeedUrl() != null) {
                     HttpUrl registered = HttpUrl.parse(result.getProxiedFeedUrl());
                     token = registered == null ? null : registered.queryParameter("token");
+                }
+                if (!TextUtils.isEmpty(podcastId)) {
+                    AdmarkPreferences.putPodcastId(item.getFeedId(), podcastId);
+                }
+                if (!TextUtils.isEmpty(result.getProxiedFeedUrl())) {
+                    AdmarkPreferences.putOriginalFeedUrl(item.getFeedId(), original);
+                    AdmarkPreferences.putProxiedFeedUrl(item.getFeedId(), result.getProxiedFeedUrl());
                 }
             } catch (IOException | JSONException e) {
                 Log.d(TAG, "canonical audio unavailable");
@@ -907,6 +946,13 @@ public final class AdmarkService {
             streamVerifiedAt.remove(item.getId());
             playbackRanges.remove(item.getId());
         }
+    }
+
+    public void invalidateAllMarks() {
+        cache.evictAll();
+        playbackRanges.clear();
+        verifiedAudio.clear();
+        streamVerifiedAt.clear();
     }
 
     private boolean proxyFeed(long feedId, @Nullable String title, @Nullable String currentUrl,
@@ -1120,6 +1166,9 @@ public final class AdmarkService {
             for (String evicted : result.evicted) {
                 AdmarkPreferences.removeScanSummary(evicted);
             }
+        } else if (marks != null && (marks.getStatus() == AdmarkEpisodeMarks.Status.MISSING
+                || marks.getStatus() == AdmarkEpisodeMarks.Status.UNKNOWN)) {
+            AdmarkPreferences.removeScanSummary(key);
         }
     }
 
@@ -1171,9 +1220,13 @@ public final class AdmarkService {
      * URL must report the expected hash via X-Admark-Audio-SHA256. A 302
      * "pending" response carries no hash and fails verification, per contract.
      */
+    private boolean isStreamVerifiedFresh(long itemId) {
+        Long verifiedAt = streamVerifiedAt.get(itemId);
+        return verifiedAt != null && SystemClock.elapsedRealtime() - verifiedAt < STREAM_VERIFY_TTL_MS;
+    }
+
     private boolean streamingAudioVerified(@NonNull FeedItem item, @NonNull AdmarkEpisodeMarks marks) {
-        Long verifiedAt = streamVerifiedAt.get(item.getId());
-        if (verifiedAt != null && SystemClock.elapsedRealtime() - verifiedAt < STREAM_VERIFY_TTL_MS) {
+        if (isStreamVerifiedFresh(item.getId())) {
             return true;
         }
         try {
@@ -1247,7 +1300,9 @@ public final class AdmarkService {
         if (TextUtils.isEmpty(podcastId)) {
             throw new IOException("Podcast is not registered with AdMark");
         }
-        return client.patchAdMode(podcastId, adMode, 0);
+        AdmarkSubscriptionResult result = client.patchAdMode(podcastId, adMode, 0);
+        invalidateAllMarks();
+        return result;
     }
 
     @NonNull
@@ -1256,7 +1311,9 @@ public final class AdmarkService {
         if (TextUtils.isEmpty(podcastId)) {
             throw new IOException("Podcast is not registered with AdMark");
         }
-        return client.resetAnalysisWindows(podcastId);
+        AdmarkSubscriptionResult result = client.resetAnalysisWindows(podcastId);
+        invalidateAllMarks();
+        return result;
     }
 
     @NonNull
@@ -1264,6 +1321,7 @@ public final class AdmarkService {
             throws IOException, JSONException {
         AdmarkSubscriptionResult result = client.decideAdModeSuggestion(podcastId, accept);
         offeredSuggestions.remove(podcastId);
+        invalidateAllMarks();
         return result;
     }
 
