@@ -15,6 +15,7 @@ import java.util.TreeMap;
 
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 
 /** Writes saved favorites to file. */
 public class FavoritesWriter {
@@ -87,7 +88,8 @@ public class FavoritesWriter {
                 .replace("{FEED_IMG}", feed.getImageUrl() != null ? feed.getImageUrl() : "")
                 .replace("{FEED_TITLE}", feed.getTitle())
                 .replace("{FEED_LINK}", feed.getLink() != null ? feed.getLink() : "")
-                .replace("{FEED_WEBSITE}", feed.getDownloadUrl());
+                .replace("{FEED_WEBSITE}",
+                        AdmarkPreferences.getDisplayFeedUrl(feed.getId(), feed.getDownloadUrl()));
 
         writer.append(feedInfo);
     }

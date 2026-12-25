@@ -534,7 +534,9 @@ This will not change automatically. You can switch it back in podcast settings.<
     <string name="admark_ad_segment_row">Ad %1$d · %2$s–%3$s · %4$s</string>
     <string name="admark_in_ad">In ad · ends in %s</string>
     <string name="admark_toolbar_chip">%1$s ads</string>
-    <string name="admark_seek_hint">Tap an ad to jump to it</string>
+    <string name="admark_seek_hint">Tap an ad to jump past it</string>
+    <string name="admark_mini_progress_ads">%1$d ads marked on this episode</string>
+    <string name="admark_mini_progress_no_ads">No ads marked on this episode</string>
     <string name="admark_error_title">AdMark error details</string>
     <string name="admark_sign_in_notification_title" tools:ignore="UnusedResources">Sign in with Alto</string>
     <string name="admark_sign_in_notification_text" tools:ignore="UnusedResources">AdMark needs you to sign in again to continue analysis.</string>

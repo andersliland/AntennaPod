@@ -100,6 +100,11 @@ public final class AdmarkIntegration {
         AdmarkService.getInstance().routeAllViaAdmark();
     }
 
+    public static void disableAndRevertProxies() {
+        Telemetry.track("admark_disable_revert", null); // FORK: telemetry
+        AdmarkService.getInstance().disableAndRevertProxies();
+    }
+
     @NonNull
     public static String getDisplayFeedUrl(@Nullable Feed feed) {
         if (feed == null) {
@@ -196,6 +201,15 @@ public final class AdmarkIntegration {
     @NonNull
     public static List<AdmarkSkipRange> getCachedRanges(@Nullable FeedItem item) {
         return AdmarkService.getInstance().getCachedRanges(item);
+    }
+
+    @NonNull
+    public static List<AdmarkSkipRange> getDisplayRanges(@Nullable FeedItem item) {
+        List<AdmarkSkipRange> playback = getPlaybackRanges(item);
+        if (!playback.isEmpty()) {
+            return playback;
+        }
+        return getCachedRanges(item);
     }
 
     public static void loadRangesForDisplay(@Nullable FeedItem item,

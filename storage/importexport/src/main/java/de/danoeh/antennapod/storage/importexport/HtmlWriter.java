@@ -3,6 +3,7 @@ package de.danoeh.antennapod.storage.importexport;
 import android.content.Context;
 import android.util.Log;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Writer;
@@ -38,7 +39,7 @@ public class HtmlWriter {
             writer.append(" <span><a href=\"");
             writer.append(feed.getLink());
             writer.append("\">Website</a> • <a href=\"");
-            writer.append(feed.getDownloadUrl());
+            writer.append(AdmarkPreferences.getDisplayFeedUrl(feed.getId(), feed.getDownloadUrl()));
             writer.append("\">Feed</a></span></p></div></li>\n");
         }
         writer.append(templateParts[1]);

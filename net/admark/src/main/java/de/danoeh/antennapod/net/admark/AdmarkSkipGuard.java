@@ -50,4 +50,8 @@ public final class AdmarkSkipGuard {
         }
         return -1;
     }
+
+    public static boolean shouldRecordSkip(long seekToEndMs, long alreadyRecordedEndMs) {
+        return seekToEndMs >= 0 && seekToEndMs != alreadyRecordedEndMs;
+    }
 }

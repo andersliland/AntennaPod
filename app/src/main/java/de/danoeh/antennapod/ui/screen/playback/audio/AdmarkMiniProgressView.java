@@ -52,6 +52,17 @@ public class AdmarkMiniProgressView extends View {
     public void setAdRanges(@Nullable List<AdmarkSkipRange> ranges, long durationMs) {
         this.adRanges = ranges == null ? Collections.emptyList() : ranges;
         this.durationMs = durationMs;
+        int adCount = 0;
+        for (AdmarkSkipRange range : this.adRanges) {
+            if (range.isValid()) {
+                adCount++;
+            }
+        }
+        if (adCount > 0) {
+            setContentDescription(getContext().getString(R.string.admark_mini_progress_ads, adCount));
+        } else {
+            setContentDescription(getContext().getString(R.string.admark_mini_progress_no_ads));
+        }
         invalidate();
     }
 

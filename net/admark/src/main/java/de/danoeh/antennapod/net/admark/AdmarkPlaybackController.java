@@ -38,6 +38,7 @@ public final class AdmarkPlaybackController {
     private int pendingPolls = 0;
     private long lastSkipEndMs = 0;
     private long lastSkipAtMs = 0;
+    private long recordedSkipEndMs = 0;
 
     public void attach(Host host) {
         this.host = host;
@@ -49,6 +50,7 @@ public final class AdmarkPlaybackController {
         pendingPolls = 0;
         lastSkipEndMs = 0;
         lastSkipAtMs = 0;
+        recordedSkipEndMs = 0;
         if (media == null || media.getItem() == null || host == null
                 || !AdmarkPreferences.isEnabled() || !AdmarkPreferences.isAutoSkipEnabled()) {
             activeItemId.set(-1);
@@ -57,6 +59,10 @@ public final class AdmarkPlaybackController {
         final FeedItem item = media.getItem();
         final long itemId = item.getId();
         activeItemId.set(itemId);
+        loadMarksForPlayback(media, item, itemId);
+    }
+
+    private void loadMarksForPlayback(@Nullable FeedMedia media, FeedItem item, long itemId) {
         executor.execute(() -> {
             AdmarkEpisodeMarks marks;
             try {
@@ -75,15 +81,23 @@ public final class AdmarkPlaybackController {
                 } else {
                     ranges = Collections.emptyList();
                     if (marks.getStatus() == AdmarkEpisodeMarks.Status.PENDING
-                            && pendingPolls < MAX_PENDING_POLLS) {
-                        // Analysis still running: back off instead of polling forever
+                            && pendingPolls < MAX_PENDING_POLLS
+                            && media != null) {
                         pendingPolls++;
-                        mainHandler.postDelayed(() -> onPlayableChanged(media),
+                        mainHandler.postDelayed(() -> pollPendingAnalysis(media, itemId),
                                 PENDING_POLL_DELAY_MS * pendingPolls);
                     }
                 }
             });
         });
+    }
+
+    private void pollPendingAnalysis(@Nullable FeedMedia media, long itemId) {
+        if (media == null || media.getItem() == null || activeItemId.get() != itemId || host == null
+                || !AdmarkPreferences.isEnabled() || !AdmarkPreferences.isAutoSkipEnabled()) {
+            return;
+        }
+        loadMarksForPlayback(media, media.getItem(), itemId);
     }
 
     public void onPositionMs(long positionMs) {
@@ -99,7 +113,10 @@ public final class AdmarkPlaybackController {
         Log.d(TAG, "skip " + positionMs + " -> " + seekTo);
         lastSkipEndMs = seekTo;
         lastSkipAtMs = now;
-        AdmarkService.getInstance().recordSkip(seekTo - positionMs);
+        if (AdmarkSkipGuard.shouldRecordSkip(seekTo, recordedSkipEndMs)) {
+            recordedSkipEndMs = seekTo;
+            AdmarkService.getInstance().recordSkip(seekTo - positionMs);
+        }
         host.seekTo(seekTo);
         host.onSkippedAd();
     }
@@ -110,6 +127,7 @@ public final class AdmarkPlaybackController {
         pendingPolls = 0;
         lastSkipEndMs = 0;
         lastSkipAtMs = 0;
+        recordedSkipEndMs = 0;
         host = null;
         mainHandler.removeCallbacksAndMessages(null);
     }

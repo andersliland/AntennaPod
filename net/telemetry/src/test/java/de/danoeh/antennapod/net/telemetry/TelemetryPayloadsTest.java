@@ -26,6 +26,12 @@ public class TelemetryPayloadsTest {
     }
 
     @Test
+    public void sanitizeKeepsVersionNumbers() {
+        String clean = TelemetryPayloads.sanitize("crash in AntennaPod 3.5.0 after seek");
+        assertTrue(clean.contains("3.5.0"));
+    }
+
+    @Test
     public void sanitizeTruncates() {
         assertEquals(300, TelemetryPayloads.sanitize("a".repeat(1000)).length());
     }

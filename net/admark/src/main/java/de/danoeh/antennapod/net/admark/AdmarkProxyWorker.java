@@ -35,6 +35,12 @@ public class AdmarkProxyWorker extends Worker {
         enqueue(context, WORK_NAME_MIGRATE, MODE_MIGRATE, ExistingWorkPolicy.REPLACE);
     }
 
+    public static void cancelAll(@NonNull Context context) {
+        WorkManager workManager = WorkManager.getInstance(context.getApplicationContext());
+        workManager.cancelUniqueWork(WORK_NAME_RETRY);
+        workManager.cancelUniqueWork(WORK_NAME_MIGRATE);
+    }
+
     private static void enqueue(@NonNull Context context, @NonNull String workName,
                                 @NonNull String mode, @NonNull ExistingWorkPolicy policy) {
         Constraints constraints = new Constraints.Builder()

@@ -376,7 +376,7 @@ public class AudioPlayerFragment extends Fragment implements
         }
 
         float playbackSpeed = currentMedia != null ? PlaybackSpeedUtils.getCurrentPlaybackSpeed(currentMedia) : 1.0f;
-        java.util.List<AdmarkSkipRange> adRangesForLegend = AdmarkIntegration.getPlaybackRanges(
+        java.util.List<AdmarkSkipRange> adRangesForLegend = AdmarkIntegration.getDisplayRanges(
                 currentMedia == null ? null : currentMedia.getItem());
         sbPosition.setAdRanges(adRangesForLegend, event.getDuration(), event.getPosition());
         if (currentMedia != null && !adRangesForLegend.isEmpty()) {

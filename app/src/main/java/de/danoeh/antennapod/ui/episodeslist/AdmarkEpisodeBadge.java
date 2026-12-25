@@ -263,7 +263,7 @@ public final class AdmarkEpisodeBadge {
                                 return;
                             }
                             new PlaybackServiceStarter(activity, item.getMedia())
-                                    .withStartPosition(valid.get(which).getStartMs())
+                                    .withStartPosition(valid.get(which).getEndMs())
                                     .start();
                         })
                         .setNegativeButton(R.string.close_label, null)

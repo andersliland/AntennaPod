@@ -163,7 +163,8 @@ public final class AdmarkScanSummary {
     @Nullable
     public static String encode(@Nullable AdmarkEpisodeMarks marks) {
         if (marks == null || marks.getStatus() == null
-                || marks.getStatus() == AdmarkEpisodeMarks.Status.UNKNOWN) {
+                || marks.getStatus() == AdmarkEpisodeMarks.Status.UNKNOWN
+                || marks.getStatus() == AdmarkEpisodeMarks.Status.MISSING) {
             return null;
         }
         return marks.getStatus().name() + "|" + marks.getSegmentCount() + "|" + marks.getTotalAdMs();

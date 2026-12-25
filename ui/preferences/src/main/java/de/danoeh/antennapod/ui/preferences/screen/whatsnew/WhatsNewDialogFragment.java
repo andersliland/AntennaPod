@@ -2,7 +2,9 @@ package de.danoeh.antennapod.ui.preferences.screen.whatsnew;
 
 import android.app.ActivityManager;
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.os.Bundle;
+import android.text.util.Linkify;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -21,6 +23,8 @@ import java.util.List;
 public class WhatsNewDialogFragment extends DialogFragment {
     public static final String TAG = "WhatsNewDialog";
     private static final String ARG_HISTORY = "history";
+    private List<String> shownIds = new ArrayList<>();
+    private boolean historyMode;
 
     public static void showIfNeeded(FragmentActivity activity) {
         if (ActivityManager.isRunningInTestHarness()
@@ -56,16 +60,16 @@ public class WhatsNewDialogFragment extends DialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        boolean history = getArguments() != null && getArguments().getBoolean(ARG_HISTORY, false);
+        historyMode = getArguments() != null && getArguments().getBoolean(ARG_HISTORY, false);
         List<WhatsNewEntry> catalog = WhatsNewCatalog.load(requireContext());
         WhatsNewSeenStore store = new WhatsNewSeenStore(requireContext());
-        List<WhatsNewEntry> entries = history
+        List<WhatsNewEntry> entries = historyMode
                 ? catalog
                 : WhatsNewCatalog.unseen(catalog, store.getSeenIds());
 
         View view = getLayoutInflater().inflate(R.layout.whats_new_dialog, null);
         TextView subtitle = view.findViewById(R.id.whats_new_subtitle);
-        subtitle.setText(history ? R.string.whats_new_history_subtitle : R.string.whats_new_subtitle);
+        subtitle.setText(historyMode ? R.string.whats_new_history_subtitle : R.string.whats_new_subtitle);
         LinearLayout container = view.findViewById(R.id.whats_new_entries);
         if (entries.isEmpty()) {
             TextView empty = new TextView(requireContext());
@@ -88,22 +92,27 @@ public class WhatsNewDialogFragment extends DialogFragment {
             }
         });
 
-        List<String> seenIds = new ArrayList<>();
+        shownIds = new ArrayList<>();
         for (WhatsNewEntry entry : entries) {
-            seenIds.add(entry.id);
+            shownIds.add(entry.id);
         }
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.whats_new_title)
                 .setView(view);
-        if (history) {
+        if (historyMode) {
             builder.setPositiveButton(R.string.close_label, (dialog, which) -> dismiss());
         } else {
-            builder.setPositiveButton(R.string.whats_new_got_it, (dialog, which) -> {
-                store.markSeen(seenIds);
-                dismiss();
-            });
+            builder.setPositiveButton(R.string.whats_new_got_it, (dialog, which) -> dismiss());
         }
         return builder.create();
+    }
+
+    @Override
+    public void onDismiss(@NonNull DialogInterface dialog) {
+        super.onDismiss(dialog);
+        if (!historyMode && getContext() != null && !shownIds.isEmpty()) {
+            new WhatsNewSeenStore(requireContext()).markSeen(shownIds);
+        }
     }
 
     private View bindEntry(LayoutInflater inflater, LinearLayout container, WhatsNewEntry entry) {
@@ -141,6 +150,8 @@ public class WhatsNewDialogFragment extends DialogFragment {
             urlView.setVisibility(View.GONE);
         } else {
             urlView.setText(entry.url);
+            urlView.setAutoLinkMask(Linkify.WEB_URLS);
+            urlView.setFocusable(true);
             urlView.setOnClickListener(v -> IntentUtils.openInBrowser(requireContext(), entry.url));
         }
         return row;
