@@ -80,13 +80,13 @@ public class AdmarkHttpException extends IOException {
         return attempts;
     }
 
-    /** Login is required: no token, rejected/expired token, refresh failure, or HTTP 401. */
+    /** Login is required: no token, rejected/expired token, refresh failure, HTTP 401 or 403. */
     public static boolean isAuthProblem(@Nullable Throwable error) {
         for (Throwable current = error; current != null; current = current.getCause()) {
             if (current instanceof AdmarkHttpException) {
                 AdmarkHttpException http = (AdmarkHttpException) current;
                 if (http.kind == Kind.NOT_SIGNED_IN || http.kind == Kind.AUTH_REDIRECT
-                        || http.status == 401) {
+                        || http.status == 401 || http.status == 403) {
                     return true;
                 }
             }

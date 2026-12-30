@@ -43,6 +43,14 @@ public final class AdmarkIntegration {
 
     public static void onAppReady() {
         AdmarkService.getInstance().scheduleMigrationIfNeeded();
+        // Multi-user AdMark: once per update, and after the signed-in account
+        // changes, re-route every feed to this account's own proxied URLs.
+        AdmarkService.getInstance().reconcileIfNeeded("app start");
+    }
+
+    /** Reconcile after a successful "Sign in with Alto" (possibly a different account). */
+    public static void onSignedIn() {
+        AdmarkService.getInstance().reconcileSubscriptions();
     }
 
     public static void onNewFeedItems(@Nullable List<FeedItem> items) {

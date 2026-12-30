@@ -188,6 +188,12 @@ public final class AdmarkEpisodeBadge {
                         .append(summary.getTotalAdMs() / 1000).append(" s, audio verified: ")
                         .append(summary.isAudioReady()).append('\n');
             }
+            if (summary.getTranscriptEngine() != null) {
+                text.append("Transcript engine: ").append(summary.getTranscriptEngine()).append('\n');
+            }
+            if (summary.isDeduped()) {
+                text.append("Analysis reused (deduped with an existing run)").append('\n');
+            }
             text.append('\n').append(details != null ? details
                     : activity.getString(R.string.admark_error_no_details));
             final String report = text.toString();

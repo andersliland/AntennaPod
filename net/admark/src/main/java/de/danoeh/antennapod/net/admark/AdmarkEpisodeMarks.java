@@ -1,5 +1,7 @@
 package de.danoeh.antennapod.net.admark;
 
+import androidx.annotation.Nullable;
+
 import java.util.Collections;
 import java.util.List;
 
@@ -21,6 +23,10 @@ public class AdmarkEpisodeMarks {
     private String errorCode;
     private String errorMessage;
     private String errorDetail;
+    private String transcriptEngine;
+    private String transcriptModel;
+    private boolean deduped;
+    private boolean cached;
 
     public AdmarkEpisodeMarks(Status status, List<AdmarkSkipRange> ranges) {
         this(status, ranges, null, null);
@@ -73,6 +79,34 @@ public class AdmarkEpisodeMarks {
 
     public int getPercent() {
         return percent;
+    }
+
+    public AdmarkEpisodeMarks withAnalysisInfo(@Nullable String engine, @Nullable String model,
+                                               boolean deduped, boolean cached) {
+        this.transcriptEngine = engine;
+        this.transcriptModel = model;
+        this.deduped = deduped;
+        this.cached = cached;
+        return this;
+    }
+
+    @Nullable
+    public String getTranscriptEngine() {
+        return transcriptEngine;
+    }
+
+    @Nullable
+    public String getTranscriptModel() {
+        return transcriptModel;
+    }
+
+    /** True when AdMark reused an analysis already running or finished for this episode. */
+    public boolean isDeduped() {
+        return deduped;
+    }
+
+    public boolean isCached() {
+        return cached;
     }
 
     public Status getStatus() {
