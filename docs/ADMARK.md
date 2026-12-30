@@ -103,3 +103,18 @@ Proxied enclosures under `/audio/{id}/{guid}.{ext}?token=…` carry
 ./gradlew --console=plain :net:admark:test
 ./gradlew :app:assembleDebug
 ```
+
+## Multi-user AdMark
+
+Each Alto account has its own subscriptions, capability tokens, proxied feed
+URLs and per-podcast analysis settings. Analyses and ad detections are shared
+between users for the same feed and episode; a reused analysis is marked
+cached and deduped.
+
+Reconcile runs automatically once after updating to this version and after each
+sign-in. It moves every included local feed to the signed-in account's
+proxied_feed_url without deleting the account's other subscriptions. Manual
+Settings → admark → reconcile also removes server subscriptions that are not in
+the local library. A 404 for a stored subscription id re-registers the feed for
+the current account. Episode details show transcript_engine (for example
+tinyasr).

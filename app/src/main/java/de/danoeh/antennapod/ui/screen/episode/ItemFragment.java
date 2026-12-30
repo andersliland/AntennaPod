@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.text.Layout;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
@@ -60,6 +61,7 @@ import de.danoeh.antennapod.ui.common.ImagePlaceholder;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
 import de.danoeh.antennapod.ui.episodes.ImageResourceUtils;
 import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.net.admark.AdmarkScanSummary;
 import de.danoeh.antennapod.net.admark.AdmarkSkipRange;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.ui.episodeslist.AdmarkEpisodeBadge;
@@ -303,7 +305,25 @@ public class ItemFragment extends Fragment {
                 return;
             }
             bindAdmarkAdList(ranges);
+            appendAdmarkAnalysisInfo(requested);
         });
+    }
+
+    /** FORK: admark - show which transcript engine produced the analysis. */
+    private void appendAdmarkAnalysisInfo(@NonNull FeedItem requested) {
+        AdmarkScanSummary summary = AdmarkIntegration.getStoredScan(requested);
+        if (summary == null || summary.getTranscriptEngine() == null
+                || viewBinding.admarkAdList.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        TextView row = new TextView(getContext());
+        String text = getString(R.string.admark_transcript_engine, summary.getTranscriptEngine());
+        if (summary.isDeduped()) {
+            text += " · " + getString(R.string.admark_analysis_reused);
+        }
+        row.setText(text);
+        row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        viewBinding.admarkAdList.addView(row);
     }
 
     private void bindAdmarkAdList(@NonNull List<AdmarkSkipRange> ranges) {

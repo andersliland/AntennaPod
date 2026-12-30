@@ -65,8 +65,13 @@ public final class AdmarkResponseParser {
         List<AdmarkAnalysisWindow> windows = parseWindows(root.optJSONArray(
                 AdmarkApiPaths.JSON_ANALYSIS_WINDOWS));
         String windowsSource = firstString(root, AdmarkApiPaths.JSON_ANALYSIS_WINDOWS_SOURCE);
-        return new AdmarkSubscriptionResult(id, proxied, feedUrl, accessToken, adMode, window, suggestion,
-                windows, windowsSource);
+        AdmarkSubscriptionResult result = new AdmarkSubscriptionResult(id, proxied, feedUrl, accessToken,
+                adMode, window, suggestion, windows, windowsSource);
+        Object active = root.opt("active");
+        if (active instanceof Boolean) {
+            result.setActive((Boolean) active);
+        }
+        return result;
     }
 
     @Nullable
@@ -134,6 +139,10 @@ public final class AdmarkResponseParser {
             }
         }
         String audioSha256 = firstString(root, AdmarkApiPaths.JSON_AUDIO_SHA256, "audioSha256");
+        String transcriptEngine = firstString(root, "transcript_engine", "transcriptEngine");
+        String transcriptModel = firstString(root, "transcript_model", "transcriptModel");
+        boolean deduped = root.optBoolean("deduped", false);
+        boolean cachedFlag = root.optBoolean("cached", false);
         JSONObject progress = root.optJSONObject("progress");
         String stage = progress == null ? null : progress.optString("stage", null);
         int percent = progress == null || progress.isNull("percent") ? -1 : progress.optInt("percent", -1);
@@ -141,7 +150,8 @@ public final class AdmarkResponseParser {
             status = AdmarkEpisodeMarks.Status.FAILED;
         }
         AdmarkEpisodeMarks marks = new AdmarkEpisodeMarks(status, ranges, jobId, audioSha256)
-                .withProgress(stage, percent);
+                .withProgress(stage, percent)
+                .withAnalysisInfo(transcriptEngine, transcriptModel, deduped, cachedFlag);
         String errorCode = firstString(root, "error_code", "errorCode");
         String errorMessage = null;
         Object errorObj = root.opt("error");

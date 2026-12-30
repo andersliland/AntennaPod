@@ -114,7 +114,8 @@ public class AdmarkClient {
                         response.header("Retry-After"), finalHost, expectedHost, body);
                 String rid = firstNonEmpty(response.header("X-Request-ID"), requestId);
                 long duration = SystemClock.elapsedRealtime() - started;
-                if (!retriedAuth && (response.code() == 401 || verdict == AdmarkColdStart.Verdict.AUTH_REDIRECT)) {
+                if (!retriedAuth && (response.code() == 401 || response.code() == 403
+                        || verdict == AdmarkColdStart.Verdict.AUTH_REDIRECT)) {
                     retriedAuth = true;
                     String refreshed = retryFreshToken();
                     if (!TextUtils.isEmpty(refreshed)) {
@@ -445,7 +446,7 @@ public class AdmarkClient {
         if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
             return null;
         }
-        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId);
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + "/" + podcastId);
         if (url == null) {
             return null;
         }
@@ -472,7 +473,7 @@ public class AdmarkClient {
         if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
             throw new IOException("Missing AdMark base URL or podcast id");
         }
-        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId);
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + "/" + podcastId);
         if (url == null) {
             throw new IOException("Invalid AdMark subscription URL");
         }
@@ -503,7 +504,7 @@ public class AdmarkClient {
         if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
             throw new IOException("Missing AdMark base URL or podcast id");
         }
-        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + "/" + podcastId
                 + AdmarkApiPaths.WINDOWS_PATH_SUFFIX);
         if (url == null) {
             throw new IOException("Invalid AdMark windows URL");
@@ -529,7 +530,7 @@ public class AdmarkClient {
         if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
             throw new IOException("Missing AdMark base URL or podcast id");
         }
-        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + "/" + podcastId
                 + AdmarkApiPaths.WINDOWS_RESET_PATH_SUFFIX);
         if (url == null) {
             throw new IOException("Invalid AdMark windows reset URL");
@@ -555,7 +556,7 @@ public class AdmarkClient {
         if (TextUtils.isEmpty(base) || TextUtils.isEmpty(podcastId)) {
             throw new IOException("Missing AdMark base URL or podcast id");
         }
-        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + podcastId
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH + "/" + podcastId
                 + AdmarkApiPaths.SUGGESTION_PATH_SUFFIX);
         if (url == null) {
             throw new IOException("Invalid AdMark suggestion URL");
@@ -583,10 +584,12 @@ public class AdmarkClient {
         if (TextUtils.isEmpty(base)) {
             return null;
         }
-        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH);
-        if (url == null) {
+        HttpUrl parsed = HttpUrl.parse(base + AdmarkApiPaths.SUBSCRIPTIONS_PATH);
+        if (parsed == null) {
             return null;
         }
+        // Include paused memberships so reconcile sees every subscription of this account.
+        HttpUrl url = parsed.newBuilder().addQueryParameter("active_only", "false").build();
         Request.Builder builder = new Request.Builder().url(url).get();
         addAuth(builder);
         Result r = execute(builder, true);
@@ -642,6 +645,15 @@ public class AdmarkClient {
         Request.Builder builder = new Request.Builder().url(urlBuilder.build()).delete();
         addAuth(builder);
         Result r = execute(builder, false);
+        if (r.code == 404 && !TextUtils.isEmpty(podcastId) && !TextUtils.isEmpty(feedUrl)) {
+            // The stored id may belong to a previous account. Remove only the
+            // current account's membership for the original feed, if any.
+            HttpUrl fallback = parsed.newBuilder()
+                    .addQueryParameter(AdmarkApiPaths.QUERY_FEED_URL, feedUrl).build();
+            Request.Builder fallbackBuilder = new Request.Builder().url(fallback).delete();
+            addAuth(fallbackBuilder);
+            r = execute(fallbackBuilder, false);
+        }
         if (!r.ok() && r.code != 404) {
             throw httpError(r);
         }

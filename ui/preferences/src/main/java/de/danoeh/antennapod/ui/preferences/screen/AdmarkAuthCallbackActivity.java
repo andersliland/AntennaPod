@@ -39,7 +39,7 @@ public class AdmarkAuthCallbackActivity extends Activity {
                     if (getIntent().getBooleanExtra(EXTRA_ENABLE_AFTER_SIGN_IN, false)) {
                         AdmarkPreferences.setEnabled(true);
                     }
-                    AdmarkIntegration.routeAllViaAdmark();
+                    AdmarkIntegration.onSignedIn();
                     AdmarkIntegration.retryPendingAuthFailures();
                 } catch (java.io.IOException saveError) {
                     success = false;

@@ -82,6 +82,7 @@ public class AdmarkPreferencesFragment extends AnimatedPreferenceFragment {
             signOut.setOnPreferenceClickListener(preference -> {
                 try {
                     AdmarkAuth.signOut(requireContext());
+                    de.danoeh.antennapod.net.admark.AdmarkIntegration.onSignedOut();
                     Toast.makeText(requireContext(), R.string.pref_admark_signed_out, Toast.LENGTH_SHORT).show();
                     refreshSignInStatus();
                     refreshAuthStatus();

@@ -45,6 +45,8 @@ public abstract class AdmarkPreferences {
     private static final String KEY_PROXY_STATUS_DETAIL = "proxyStatusDetail";
     private static final String KEY_MIGRATION_DONE = "proxyMigrationDone";
     private static final String KEY_AUTH_ERROR = "authError";
+    private static final String KEY_RECONCILE_VERSION = "reconcileVersion";
+    private static final String KEY_RECONCILED_ACCOUNT = "reconciledAccount";
     private static final String KEY_REFRESH_FAIL_PREFIX = "refreshFail.";
     private static final String KEY_SHA_CACHE_PREFIX = "shaCache.";
     private static final String KEY_SHA_CACHE_ORDER = "shaCacheOrder";
@@ -605,5 +607,28 @@ public abstract class AdmarkPreferences {
             editor.putString(KEY_SHA_CACHE_ORDER, order.toString());
         }
         editor.apply();
+    }
+
+    /** Highest reconcile generation that completed successfully on this device. */
+    public static int getReconcileVersion() {
+        return ready() ? prefs.getInt(KEY_RECONCILE_VERSION, 0) : 0;
+    }
+
+    public static void setReconcileVersion(int version) {
+        if (ready()) {
+            prefs.edit().putInt(KEY_RECONCILE_VERSION, version).apply();
+        }
+    }
+
+    /** Alto subject (or email) the last successful reconcile ran as. */
+    @Nullable
+    public static String getReconciledAccount() {
+        return ready() ? prefs.getString(KEY_RECONCILED_ACCOUNT, null) : null;
+    }
+
+    public static void setReconciledAccount(@Nullable String account) {
+        if (ready()) {
+            prefs.edit().putString(KEY_RECONCILED_ACCOUNT, account).apply();
+        }
     }
 }

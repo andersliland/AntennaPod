@@ -22,6 +22,8 @@ public final class AdmarkScanSummary {
     private String errorSummary;
     private String errorDetails;
     private long startingElapsedMs = -1;
+    private String transcriptEngine;
+    private boolean deduped;
 
     /** Stage reported while the client waits for a cold AdMark (coldstart proxy). */
     public static final String STAGE_STARTING = "starting";
@@ -30,6 +32,15 @@ public final class AdmarkScanSummary {
         this.status = status;
         this.segmentCount = segmentCount;
         this.totalAdMs = totalAdMs;
+    }
+
+    @Nullable
+    public String getTranscriptEngine() {
+        return transcriptEngine;
+    }
+
+    public boolean isDeduped() {
+        return deduped;
     }
 
     public boolean isAudioReady() {
@@ -44,6 +55,8 @@ public final class AdmarkScanSummary {
         summary.errorSummary = errorSummary;
         summary.errorDetails = errorDetails;
         summary.startingElapsedMs = startingElapsedMs;
+        summary.transcriptEngine = transcriptEngine;
+        summary.deduped = deduped;
         return summary;
     }
 
@@ -133,6 +146,8 @@ public final class AdmarkScanSummary {
         AdmarkScanSummary summary = new AdmarkScanSummary(status, marks.getSegmentCount(), marks.getTotalAdMs());
         summary.stage = marks.getStage();
         summary.percent = marks.getPercent();
+        summary.transcriptEngine = marks.getTranscriptEngine();
+        summary.deduped = marks.isDeduped();
         return summary;
     }
 
@@ -142,7 +157,8 @@ public final class AdmarkScanSummary {
             return null;
         }
         String[] parts = raw.split("\\|", -1);
-        if (parts.length != 3) {
+        // Optional 4th/5th fields (transcript engine, deduped) were added later.
+        if (parts.length < 3 || parts.length > 5) {
             return null;
         }
         Status status;
@@ -154,7 +170,14 @@ public final class AdmarkScanSummary {
         try {
             int count = Integer.parseInt(parts[1]);
             long total = Long.parseLong(parts[2]);
-            return new AdmarkScanSummary(status, Math.max(0, count), Math.max(0, total));
+            AdmarkScanSummary summary = new AdmarkScanSummary(status, Math.max(0, count), Math.max(0, total));
+            if (parts.length > 3 && !parts[3].isEmpty()) {
+                summary.transcriptEngine = parts[3];
+            }
+            if (parts.length > 4) {
+                summary.deduped = "1".equals(parts[4]);
+            }
+            return summary;
         } catch (NumberFormatException ignored) {
             return null;
         }
@@ -167,7 +190,10 @@ public final class AdmarkScanSummary {
                 || marks.getStatus() == AdmarkEpisodeMarks.Status.MISSING) {
             return null;
         }
-        return marks.getStatus().name() + "|" + marks.getSegmentCount() + "|" + marks.getTotalAdMs();
+        String engine = marks.getTranscriptEngine();
+        String safeEngine = engine == null ? "" : engine.replace("|", "");
+        return marks.getStatus().name() + "|" + marks.getSegmentCount() + "|" + marks.getTotalAdMs()
+                + "|" + safeEngine + "|" + (marks.isDeduped() ? "1" : "0");
     }
 
     @Nullable

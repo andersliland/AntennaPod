@@ -22,6 +22,26 @@ public class AdmarkScanSummaryTest {
     }
 
     @Test
+    public void parseTranscriptEngineAndDeduped() {
+        AdmarkScanSummary summary = AdmarkScanSummary.parse("READY|1|30000|tinyasr|1");
+        assertEquals("tinyasr", summary.getTranscriptEngine());
+        assertEquals(true, summary.isDeduped());
+        AdmarkScanSummary legacy = AdmarkScanSummary.parse("READY|2|4000");
+        assertNull(legacy.getTranscriptEngine());
+        assertNull(AdmarkScanSummary.parse("READY|1|2|a|b|c"));
+    }
+
+    @Test
+    public void encodeKeepsTranscriptEngine() {
+        AdmarkEpisodeMarks marks = new AdmarkEpisodeMarks(AdmarkEpisodeMarks.Status.READY,
+                Arrays.asList(new AdmarkSkipRange(0, 1500, "ad")))
+                .withAnalysisInfo("tinyasr", "tinyasr-q8", true, true);
+        String encoded = AdmarkScanSummary.encode(marks);
+        assertEquals("tinyasr", AdmarkScanSummary.parse(encoded).getTranscriptEngine());
+        assertEquals(true, AdmarkScanSummary.parse(encoded).isDeduped());
+    }
+
+    @Test
     public void missingIsNotAVisibleScan() {
         AdmarkEpisodeMarks marks = AdmarkEpisodeMarks.missing();
         assertNull(AdmarkScanSummary.encode(marks));

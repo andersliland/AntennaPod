@@ -59,6 +59,7 @@ public final class AdmarkService {
             Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Object proxyLock = new Object();
     private Context appContext;
+    private volatile String lastReconcileError;
 
     private AdmarkService() {
     }
@@ -332,49 +333,195 @@ public final class AdmarkService {
     }
 
     /**
-     * Deletes AdMark subscriptions whose podcast is no longer in the local
-     * library (unsubscribe attempts that failed while offline, reinstalls).
+     * Synchronises this device with the signed-in account's AdMark memberships.
+     *
+     * <p>Since AdMark became multi-user, every account has its own membership,
+     * capability token and {@code proxied_feed_url}, and analysis settings are
+     * stored per user per podcast. This therefore:
+     * <ol>
+     *   <li>re-registers every included local feed so the device uses the
+     *       signed-in account's own {@code proxied_feed_url} and membership id
+     *       (a URL or id issued to another account answers 403/404);</li>
+     *   <li>when started manually, deletes this account's AdMark subscriptions
+     *       whose podcast is no longer in the local library. Automatic runs
+     *       never delete subscriptions added on another device or the web.</li>
+     * </ol>
      * Reports the outcome via the proxy status shown on the settings screen.
      */
     public void reconcileSubscriptions() {
+        executor.execute(() -> reconcileSubscriptionsNow("manual"));
+    }
+
+    /**
+     * Runs reconcile once per app update to the multi-user client, and whenever
+     * the signed-in Alto account changed since the last successful reconcile.
+     * Called on app start and after sign-in.
+     */
+    public void reconcileIfNeeded(@NonNull String reason) {
         executor.execute(() -> {
             if (!AdmarkPreferences.isEnabled() || !AdmarkAuth.isSignedIn(AdmarkPreferences.getContext())) {
                 return;
             }
-            try {
-                java.util.Set<String> localOriginals = new java.util.HashSet<>();
-                for (Feed feed : DBReader.getFeedList()) {
-                    if (feed == null || feed.isLocalFeed()) {
-                        continue;
-                    }
-                    String original = AdmarkPreferences.getOriginalFeedUrl(feed.getId());
-                    localOriginals.add(!TextUtils.isEmpty(original) ? original : feed.getDownloadUrl());
-                }
-                java.util.List<AdmarkSubscriptionResult> remote = client.fetchSubscriptions();
-                int deleted = 0;
-                if (remote != null) {
-                    for (AdmarkSubscriptionResult subscription : remote) {
-                        String original = !TextUtils.isEmpty(subscription.getFeedUrl())
-                                ? subscription.getFeedUrl() : null;
-                        if (original == null || localOriginals.contains(original)) {
-                            continue;
-                        }
-                        try {
-                            client.unregisterSubscription(original, subscription.getId());
-                            deleted++;
-                        } catch (IOException e) {
-                            Log.d(TAG, "reconcile delete failed: " + e.getMessage());
-                        }
-                    }
-                }
-                AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_OK,
-                        deleted == 0 ? "Subscriptions in sync" : "Removed " + deleted + " stale subscription(s)");
-            } catch (Exception e) {
-                Log.d(TAG, "reconcileSubscriptions failed: " + e.getMessage());
-                AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_ERROR,
-                        "Reconcile failed: " + e.getMessage());
+            String account = currentAccountKey();
+            String reconciled = AdmarkPreferences.getReconciledAccount();
+            boolean versionPending = AdmarkPreferences.getReconcileVersion() < RECONCILE_VERSION;
+            boolean accountChanged = account != null && !account.equals(reconciled);
+            if (versionPending || accountChanged || reconciled == null) {
+                Log.i(TAG, "auto reconcile (" + reason + "): versionPending=" + versionPending
+                        + " accountChanged=" + accountChanged);
+                reconcileSubscriptionsNow(reason);
             }
         });
+    }
+
+    /** Bump when a server change requires every device to reconcile again. */
+    static final int RECONCILE_VERSION = 1;
+
+    @Nullable
+    private static String currentAccountKey() {
+        try {
+            String idToken = AdmarkAuth.load(AdmarkPreferences.getContext()).getIdToken();
+            Map<String, String> claims = AdmarkIdToken.claims(idToken);
+            String sub = claims.get("sub");
+            if (!TextUtils.isEmpty(sub)) {
+                return sub;
+            }
+            String email = claims.get("email");
+            return TextUtils.isEmpty(email) ? "signed-in" : email;
+        } catch (Exception e) {
+            return "signed-in";
+        }
+    }
+
+    private void reconcileSubscriptionsNow(@NonNull String reason) {
+        if (!AdmarkPreferences.isEnabled()) {
+            return;
+        }
+        if (!AdmarkAuth.isSignedIn(AdmarkPreferences.getContext())) {
+            AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_ERROR,
+                    "Reconcile skipped: not signed in (Settings → admark → Sign in with Alto)");
+            return;
+        }
+        try {
+            java.util.Set<String> localOriginals = new java.util.HashSet<>();
+            int routed = 0;
+            int failed = 0;
+            lastReconcileError = null;
+            String accountBefore = currentAccountKey();
+            String previousAccount = AdmarkPreferences.getReconciledAccount();
+            boolean switchedAccount = previousAccount != null && !previousAccount.equals(accountBefore);
+            if (switchedAccount) {
+                clearAccountCaches();
+            }
+            Map<String, AdmarkSubscriptionResult> existing = new HashMap<>();
+            List<AdmarkSubscriptionResult> before = client.fetchSubscriptions();
+            if (before == null) {
+                throw new IOException("Reconcile failed: could not read subscriptions from AdMark base URL "
+                        + AdmarkPreferences.getBaseUrl());
+            }
+            for (AdmarkSubscriptionResult subscription : before) {
+                if (!TextUtils.isEmpty(subscription.getFeedUrl())) {
+                    existing.put(normalizeFeedUrl(subscription.getFeedUrl()), subscription);
+                }
+            }
+            for (Feed feed : DBReader.getFeedList()) {
+                if (feed == null || feed.isLocalFeed()) {
+                    continue;
+                }
+                String original = AdmarkPreferences.getOriginalFeedUrl(feed.getId());
+                String local = normalizeFeedUrl(!TextUtils.isEmpty(original) ? original : feed.getDownloadUrl());
+                localOriginals.add(local);
+                if (feed.getState() != Feed.STATE_SUBSCRIBED) {
+                    continue;
+                }
+                if (!AdmarkPreferences.isFeedIncluded(feed.getId())) {
+                    continue;
+                }
+                if (!java.util.Objects.equals(accountBefore, currentAccountKey())) {
+                    throw new IOException("Reconcile interrupted: signed-in Alto account changed");
+                }
+                AdmarkSubscriptionResult mine = existing.get(local);
+                boolean ok;
+                if (mine != null && Boolean.FALSE.equals(mine.getActive())) {
+                    // A paused membership stays paused; only activate new or active ones.
+                    ok = proxyFeed(feed.getId(), feed.getTitle(), feed.getDownloadUrl(), true, true, false);
+                } else if (mine != null && !switchedAccount
+                        && !TextUtils.isEmpty(mine.getProxiedFeedUrl())
+                        && mine.getProxiedFeedUrl().equals(feed.getDownloadUrl())
+                        && mine.getProxiedFeedUrl().equals(AdmarkPreferences.getProxiedFeedUrl(feed.getId()))
+                        && !TextUtils.isEmpty(original)) {
+                    // Already routed to this account's membership; no write needed.
+                    if (!TextUtils.isEmpty(mine.getPodcastId())) {
+                        AdmarkPreferences.putPodcastId(feed.getId(), mine.getPodcastId());
+                    }
+                    AdmarkPreferences.removePendingFeedId(feed.getId());
+                    ok = true;
+                } else {
+                    ok = proxyFeed(feed.getId(), feed.getTitle(), feed.getDownloadUrl(), true, true, true);
+                }
+                if (ok) {
+                    routed++;
+                } else {
+                    failed++;
+                }
+            }
+            if (!java.util.Objects.equals(accountBefore, currentAccountKey())) {
+                throw new IOException("Reconcile interrupted: signed-in Alto account changed");
+            }
+            java.util.List<AdmarkSubscriptionResult> remote = "manual".equals(reason)
+                    ? client.fetchSubscriptions() : null;
+            int deleted = 0;
+            if (remote != null) {
+                for (AdmarkSubscriptionResult subscription : remote) {
+                    String original = !TextUtils.isEmpty(subscription.getFeedUrl())
+                            ? subscription.getFeedUrl() : null;
+                    if (original == null || localOriginals.contains(normalizeFeedUrl(original))) {
+                        continue;
+                    }
+                    try {
+                        client.unregisterSubscription(original, subscription.getId());
+                        deleted++;
+                    } catch (IOException e) {
+                        Log.d(TAG, "reconcile delete failed: " + e.getMessage());
+                    }
+                }
+            }
+            String detail = "Reconcile (" + reason + "): routed " + routed + " feed(s) to this account"
+                    + (failed > 0 ? ", " + failed + " failed"
+                            + (lastReconcileError != null ? " (" + lastReconcileError + ")" : "") : "")
+                    + (deleted > 0 ? ", removed " + deleted + " stale subscription(s)" : "");
+            if (failed == 0) {
+                String account = currentAccountKey();
+                if (account != null) {
+                    AdmarkPreferences.setReconciledAccount(account);
+                }
+                AdmarkPreferences.setReconcileVersion(RECONCILE_VERSION);
+                AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_OK, detail);
+            } else {
+                AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_ERROR, detail + "; will retry");
+            }
+            invalidateAllMarks();
+            seriesStatsCache = null;
+        } catch (Exception e) {
+            String detail = e instanceof AdmarkHttpException
+                    ? ((AdmarkHttpException) e).getDetails() : e.getClass().getSimpleName() + ": " + e.getMessage();
+            Log.w(TAG, "reconcileSubscriptions failed: " + detail);
+            AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_ERROR, "Reconcile failed: " + detail);
+            if (AdmarkHttpException.isAuthProblem(e)) {
+                AdmarkAuthPrompt.consider(e, null);
+            }
+        }
+    }
+
+    static String normalizeFeedUrl(@Nullable String url) {
+        if (url == null) {
+            return "";
+        }
+        String trimmed = url.trim();
+        while (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed;
     }
 
     public void recordSkip(long skippedMs) {
@@ -458,6 +605,9 @@ public final class AdmarkService {
                 stats = statsFor(fetchSeriesStats(force), feed);
             } catch (Exception e) {
                 Log.d(TAG, "series stats unavailable: " + e.getMessage());
+                if (AdmarkHttpException.isAuthProblem(e)) {
+                    AdmarkAuthPrompt.consider(e, null);
+                }
             }
             final AdmarkSeriesStats result = stats;
             mainHandler.post(() -> listener.onSeriesStats(result));
@@ -474,6 +624,9 @@ public final class AdmarkService {
                 } catch (Exception e) {
                     unavailable = true;
                     Log.d(TAG, "series ranking stats unavailable: " + e.getMessage());
+                    if (AdmarkHttpException.isAuthProblem(e)) {
+                        AdmarkAuthPrompt.consider(e, null);
+                    }
                 }
             } else {
                 unavailable = true;
@@ -948,6 +1101,19 @@ public final class AdmarkService {
         }
     }
 
+    /** Drop cached analysis, stats and scan summaries when this account changes or signs out. */
+    public void clearAccountCaches() {
+        invalidateAllMarks();
+        seriesStatsCache = null;
+        synchronized (offeredSuggestions) {
+            offeredSuggestions.clear();
+        }
+        for (String key : AdmarkPreferences.getScanSummaryKeys()) {
+            AdmarkPreferences.removeScanSummary(key);
+            AdmarkPreferences.putScanError(key, null);
+        }
+    }
+
     public void invalidateAllMarks() {
         cache.evictAll();
         playbackRanges.clear();
@@ -957,13 +1123,23 @@ public final class AdmarkService {
 
     private boolean proxyFeed(long feedId, @Nullable String title, @Nullable String currentUrl,
                               boolean refreshAfterSwap) {
+        return proxyFeed(feedId, title, currentUrl, refreshAfterSwap, false);
+    }
+
+    private boolean proxyFeed(long feedId, @Nullable String title, @Nullable String currentUrl,
+                              boolean refreshAfterSwap, boolean forceReregister) {
+        return proxyFeed(feedId, title, currentUrl, refreshAfterSwap, forceReregister, true);
+    }
+
+    private boolean proxyFeed(long feedId, @Nullable String title, @Nullable String currentUrl,
+                              boolean refreshAfterSwap, boolean forceReregister, boolean activate) {
         synchronized (proxyLock) {
-            return proxyFeedLocked(feedId, title, currentUrl, refreshAfterSwap);
+            return proxyFeedLocked(feedId, title, currentUrl, refreshAfterSwap, forceReregister, activate);
         }
     }
 
     private boolean proxyFeedLocked(long feedId, @Nullable String title, @Nullable String currentUrl,
-                                    boolean refreshAfterSwap) {
+                                    boolean refreshAfterSwap, boolean forceReregister, boolean activate) {
         if (feedId <= 0 || TextUtils.isEmpty(currentUrl) || currentUrl.startsWith(Feed.PREFIX_LOCAL_FOLDER)) {
             return true;
         }
@@ -976,7 +1152,8 @@ public final class AdmarkService {
             original = currentUrl;
         }
         String existingProxy = AdmarkPreferences.getProxiedFeedUrl(feedId);
-        if (!TextUtils.isEmpty(existingProxy) && existingProxy.equals(currentUrl)) {
+        boolean alreadyProxied = !TextUtils.isEmpty(existingProxy) && existingProxy.equals(currentUrl);
+        if (!forceReregister && alreadyProxied) {
             AdmarkPreferences.removePendingFeedId(feedId);
             return true;
         }
@@ -988,8 +1165,11 @@ public final class AdmarkService {
         }
         try {
             long since = AdmarkPreferences.getFeedIncludeSinceMillis(feedId);
+            // Re-registering an already proxied feed (multi-user reconcile) must not
+            // re-activate a membership this account paused on the server.
+            Boolean requestedActive = activate ? Boolean.TRUE : null;
             AdmarkSubscriptionResult result = client.registerSubscription(
-                    original, title, Boolean.TRUE, since);
+                    original, title, requestedActive, since);
             if (!result.hasProxiedFeedUrl()) {
                 AdmarkPreferences.addPendingFeedId(feedId);
                 AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_ERROR,
@@ -1022,6 +1202,25 @@ public final class AdmarkService {
             return true;
         } catch (Exception e) {
             Log.w(TAG, "proxyFeed failed: " + e.getMessage());
+            if (forceReregister) {
+                // Keep the current feed during a transient failure unless it
+                // belongs to a different account. The next reconcile retries.
+                String previous = AdmarkPreferences.getReconciledAccount();
+                String current = currentAccountKey();
+                if (AdmarkPreferences.isProxied(feedId)
+                        && (current == null || (previous != null && !previous.equals(current)))) {
+                    revertToOriginal(feedId, currentUrl, false);
+                }
+                lastReconcileError = e instanceof AdmarkHttpException
+                        ? ((AdmarkHttpException) e).getDetails()
+                        : e.getClass().getSimpleName() + ": " + e.getMessage();
+                AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_ERROR,
+                        "Could not route feed via admark: " + lastReconcileError);
+                if (AdmarkHttpException.isAuthProblem(e)) {
+                    AdmarkAuthPrompt.consider(e, null);
+                }
+                return false;
+            }
             AdmarkPreferences.addPendingFeedId(feedId);
             AdmarkPreferences.setProxyStatus(AdmarkPreferences.STATUS_ERROR,
                     "admark unreachable; will retry");
@@ -1157,6 +1356,22 @@ public final class AdmarkService {
                 && marks.getStatus() != AdmarkEpisodeMarks.Status.UNKNOWN) {
             AdmarkPreferences.putScanError(key, null);
         }
+        if (marks != null) {
+            // Some analyze responses omit the transcript engine or reuse flag.
+            AdmarkScanSummary previous = AdmarkScanSummary.parse(AdmarkPreferences.getScanSummary(key));
+            if (previous != null && previous.getStatus() != AdmarkScanSummary.Status.FAILED) {
+                String engine = marks.getTranscriptEngine();
+                boolean deduped = marks.isDeduped();
+                if (engine == null) {
+                    engine = previous.getTranscriptEngine();
+                }
+                if (!deduped && previous.isDeduped()
+                        && previous.getStatus() == AdmarkScanSummary.Status.PENDING) {
+                    deduped = true;
+                }
+                marks.withAnalysisInfo(engine, marks.getTranscriptModel(), deduped, marks.isCached());
+            }
+        }
         String encoded = AdmarkScanSummary.encode(marks);
         if (encoded != null) {
             AdmarkPreferences.putScanSummary(key, encoded);
@@ -1289,6 +1504,32 @@ public final class AdmarkService {
     public AdmarkSubscriptionResult fetchSubscription(long feedId) throws IOException {
         String podcastId = AdmarkPreferences.getPodcastId(feedId);
         if (TextUtils.isEmpty(podcastId)) {
+            return refreshMembershipForFeed(feedId);
+        }
+        AdmarkSubscriptionResult result = client.fetchSubscription(podcastId);
+        if (result == null) {
+            // 404: the stored membership id belongs to another account (or was
+            // deleted). Re-register so this account gets its own membership.
+            return refreshMembershipForFeed(feedId);
+        }
+        return result;
+    }
+
+    /**
+     * Registers the feed for the signed-in account and stores that account's
+     * membership id and proxied feed URL. Returns the membership, or null.
+     */
+    @Nullable
+    private AdmarkSubscriptionResult refreshMembershipForFeed(long feedId) throws IOException {
+        Feed feed = DBReader.getFeed(feedId, false, 0, 0);
+        if (feed == null || feed.isLocalFeed() || !AdmarkPreferences.isFeedIncluded(feedId)) {
+            return null;
+        }
+        if (!proxyFeed(feedId, feed.getTitle(), feed.getDownloadUrl(), false, true)) {
+            return null;
+        }
+        String podcastId = AdmarkPreferences.getPodcastId(feedId);
+        if (TextUtils.isEmpty(podcastId)) {
             return null;
         }
         return client.fetchSubscription(podcastId);
@@ -1300,7 +1541,21 @@ public final class AdmarkService {
         if (TextUtils.isEmpty(podcastId)) {
             throw new IOException("Podcast is not registered with AdMark");
         }
-        AdmarkSubscriptionResult result = client.patchAdMode(podcastId, adMode, 0);
+        AdmarkSubscriptionResult result;
+        try {
+            result = client.patchAdMode(podcastId, adMode, 0);
+        } catch (AdmarkHttpException e) {
+            if (e.getStatus() != 404) {
+                throw e;
+            }
+            // Membership id is foreign to this account or gone: get this account's id and retry.
+            AdmarkSubscriptionResult refreshed = refreshMembershipForFeed(feedId);
+            String freshId = refreshed == null ? null : refreshed.getPodcastId();
+            if (TextUtils.isEmpty(freshId) || freshId.equals(podcastId)) {
+                throw e;
+            }
+            result = client.patchAdMode(freshId, adMode, 0);
+        }
         invalidateAllMarks();
         return result;
     }
