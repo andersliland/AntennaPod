@@ -118,3 +118,12 @@ Settings → admark → reconcile also removes server subscriptions that are not
 the local library. A 404 for a stored subscription id re-registers the feed for
 the current account. Episode details show transcript_engine (for example
 tinyasr).
+
+## Ad-skip ping sounds
+
+When AdMark automatically skips an ad, AntennaPod plays a short soft ping at the
+start and a different ping when the podcast resumes. Settings → admark →
+**Ping on ad skip** is on by default; **Use the same ping for start and end**
+makes both sounds identical. The pings use the podcast's media audio attributes,
+are silent while paused or casting, and combine back-to-back skips into one pair.
+The WAV files in net/admark/src/main/res/raw were generated for this fork.
