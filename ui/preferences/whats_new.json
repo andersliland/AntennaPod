@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "id": "pr-admark-device-details",
+      "title": "Tell your AdMark devices apart",
+      "description": "AntennaPod sends its device model, device name, Android version and app version to AdMark, which shows them under connected devices in its settings.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-30T23:30:00+01:00",
+      "url": "https://github.com/andersliland/AntennaPod"
+    },
+    {
       "id": "pr-admark-skip-ping",
       "title": "Ping sounds when skipping ads",
       "description": "AdMark plays a short soft ping when it automatically skips an ad and a different ping when the podcast resumes. You can turn this off or use the same ping for both in Settings under admark.",

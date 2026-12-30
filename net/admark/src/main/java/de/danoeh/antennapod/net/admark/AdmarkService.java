@@ -45,6 +45,7 @@ public final class AdmarkService {
     private static final AdmarkService INSTANCE = new AdmarkService();
 
     private final AdmarkClient client = new AdmarkClient();
+    private volatile boolean deviceReported = false;
     private final Map<Long, String> verifiedAudio = new ConcurrentHashMap<>();
     private final Map<Long, Long> streamVerifiedAt = new ConcurrentHashMap<>();
     private final Map<Long, List<AdmarkSkipRange>> playbackRanges = new ConcurrentHashMap<>();
@@ -370,6 +371,14 @@ public final class AdmarkService {
                 Log.i(TAG, "auto reconcile (" + reason + "): versionPending=" + versionPending
                         + " accountChanged=" + accountChanged);
                 reconcileSubscriptionsNow(reason);
+            } else if (!deviceReported || !"app start".equals(reason)) {
+                try {
+                    // Lets AdMark show this device's details under connected devices.
+                    client.fetchSubscriptions();
+                    deviceReported = true;
+                } catch (Exception e) {
+                    Log.w(TAG, "Could not report device details", e);
+                }
             }
         });
     }
