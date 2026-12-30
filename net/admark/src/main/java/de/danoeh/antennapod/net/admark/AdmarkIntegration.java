@@ -48,9 +48,15 @@ public final class AdmarkIntegration {
         AdmarkService.getInstance().reconcileIfNeeded("app start");
     }
 
+    public static void onSignedOut() {
+        de.danoeh.antennapod.storage.preferences.AdmarkPreferences.setReconcileVersion(0);
+        AdmarkService.getInstance().clearAccountCaches();
+    }
+
     /** Reconcile after a successful "Sign in with Alto" (possibly a different account). */
     public static void onSignedIn() {
-        AdmarkService.getInstance().reconcileSubscriptions();
+        de.danoeh.antennapod.storage.preferences.AdmarkPreferences.setReconcileVersion(0);
+        AdmarkService.getInstance().reconcileIfNeeded("sign-in");
     }
 
     public static void onNewFeedItems(@Nullable List<FeedItem> items) {

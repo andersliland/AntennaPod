@@ -25,6 +25,17 @@ public final class AdmarkSubscriptionResult {
     private final List<AdmarkAnalysisWindow> analysisWindows;
     @Nullable
     private final String analysisWindowsSource;
+    @Nullable
+    private Boolean active;
+
+    void setActive(@Nullable Boolean active) {
+        this.active = active;
+    }
+
+    @Nullable
+    public Boolean getActive() {
+        return active;
+    }
 
     public AdmarkSubscriptionResult(@Nullable String id, @Nullable String proxiedFeedUrl,
                                     @Nullable String feedUrl) {

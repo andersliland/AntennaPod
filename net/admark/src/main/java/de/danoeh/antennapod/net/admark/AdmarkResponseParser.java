@@ -65,8 +65,13 @@ public final class AdmarkResponseParser {
         List<AdmarkAnalysisWindow> windows = parseWindows(root.optJSONArray(
                 AdmarkApiPaths.JSON_ANALYSIS_WINDOWS));
         String windowsSource = firstString(root, AdmarkApiPaths.JSON_ANALYSIS_WINDOWS_SOURCE);
-        return new AdmarkSubscriptionResult(id, proxied, feedUrl, accessToken, adMode, window, suggestion,
-                windows, windowsSource);
+        AdmarkSubscriptionResult result = new AdmarkSubscriptionResult(id, proxied, feedUrl, accessToken,
+                adMode, window, suggestion, windows, windowsSource);
+        Object active = root.opt("active");
+        if (active instanceof Boolean) {
+            result.setActive((Boolean) active);
+        }
+        return result;
     }
 
     @Nullable

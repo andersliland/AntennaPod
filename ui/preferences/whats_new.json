@@ -1,6 +1,14 @@
 {
   "entries": [
     {
+      "id": "pr-admark-multiuser",
+      "title": "AdMark supports separate accounts",
+      "description": "AntennaPod now uses the signed-in Alto account's own AdMark subscriptions, feed links and per-podcast settings, and syncs them automatically after this update and after signing in. Episode details show the transcription engine and whether an existing analysis was reused.",
+      "author": "Anders Liland",
+      "mergedAt": "2026-12-30T16:37:29+01:00",
+      "url": "https://github.com/andersliland/AntennaPod"
+    },
+    {
       "id": "commit-fix-admark-silence-package-visibility-lint-on-same-app-sign-in-intent",
       "title": "fix(admark): silence package-visibility lint on same-app sign-in intent",
       "description": "resolveActivity is only used for the Sign in with Alto action in this package, so Checks can ignore QueryPermissionsNeeded when linting the preferences module.",

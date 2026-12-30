@@ -645,6 +645,15 @@ public class AdmarkClient {
         Request.Builder builder = new Request.Builder().url(urlBuilder.build()).delete();
         addAuth(builder);
         Result r = execute(builder, false);
+        if (r.code == 404 && !TextUtils.isEmpty(podcastId) && !TextUtils.isEmpty(feedUrl)) {
+            // The stored id may belong to a previous account. Remove only the
+            // current account's membership for the original feed, if any.
+            HttpUrl fallback = parsed.newBuilder()
+                    .addQueryParameter(AdmarkApiPaths.QUERY_FEED_URL, feedUrl).build();
+            Request.Builder fallbackBuilder = new Request.Builder().url(fallback).delete();
+            addAuth(fallbackBuilder);
+            r = execute(fallbackBuilder, false);
+        }
         if (!r.ok() && r.code != 404) {
             throw httpError(r);
         }
