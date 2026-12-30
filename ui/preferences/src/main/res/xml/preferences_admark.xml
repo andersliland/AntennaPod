@@ -66,6 +66,20 @@
             android:dependency="prefAdmarkEnabled"/>
 
     <SwitchPreferenceCompat
+            android:key="prefAdmarkSkipPing"
+            android:title="@string/pref_admark_skip_ping_title"
+            android:summary="@string/pref_admark_skip_ping_sum"
+            android:defaultValue="true"
+            android:dependency="prefAdmarkAutoSkip"/>
+
+    <SwitchPreferenceCompat
+            android:key="prefAdmarkSameSkipPing"
+            android:title="@string/pref_admark_same_skip_ping_title"
+            android:summary="@string/pref_admark_same_skip_ping_sum"
+            android:defaultValue="false"
+            android:dependency="prefAdmarkSkipPing"/>
+
+    <SwitchPreferenceCompat
             android:key="prefAdmarkAutoEnqueue"
             android:title="@string/pref_admark_auto_enqueue_title"
             android:summary="@string/pref_admark_auto_enqueue_sum"

@@ -28,6 +28,14 @@ public final class AdmarkPlaybackController {
         long getPositionMs();
 
         void onSkippedAd();
+
+        /** Called immediately before an automatic skip. */
+        default void onBeforeAutoSkip(long targetMs, List<AdmarkSkipRange> ranges) {
+        }
+
+        /** Called when the playing item changes or the controller detaches. */
+        default void onAutoSkipReset() {
+        }
     }
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -46,6 +54,9 @@ public final class AdmarkPlaybackController {
 
     public void onPlayableChanged(@Nullable FeedMedia media) {
         mainHandler.removeCallbacksAndMessages(null);
+        if (host != null) {
+            host.onAutoSkipReset();
+        }
         ranges = Collections.emptyList();
         pendingPolls = 0;
         lastSkipEndMs = 0;
@@ -113,6 +124,7 @@ public final class AdmarkPlaybackController {
         Log.d(TAG, "skip " + positionMs + " -> " + seekTo);
         lastSkipEndMs = seekTo;
         lastSkipAtMs = now;
+        host.onBeforeAutoSkip(seekTo, ranges);
         if (AdmarkSkipGuard.shouldRecordSkip(seekTo, recordedSkipEndMs)) {
             recordedSkipEndMs = seekTo;
             AdmarkService.getInstance().recordSkip(seekTo - positionMs);
@@ -122,6 +134,9 @@ public final class AdmarkPlaybackController {
     }
 
     public void detach() {
+        if (host != null) {
+            host.onAutoSkipReset();
+        }
         activeItemId.set(-1);
         ranges = Collections.emptyList();
         pendingPolls = 0;

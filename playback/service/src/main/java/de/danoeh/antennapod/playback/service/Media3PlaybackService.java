@@ -105,6 +105,8 @@ public class Media3PlaybackService extends MediaLibraryService {
     private int lastChapterArtworkIndex = -1;
     // FORK: admark
     private final AdmarkPlaybackController admarkPlayback = AdmarkIntegration.createPlaybackController();
+    @Nullable
+    private de.danoeh.antennapod.playback.service.admark.AdmarkSkipPingController admarkSkipPing;
     private long lastPositionSaveTime = 0;
     private String playedMediaId = null;
     private int playbackStartPosition = -1;
@@ -131,6 +133,21 @@ public class Media3PlaybackService extends MediaLibraryService {
             @Override
             public long getPositionMs() {
                 return player != null ? player.getCurrentPosition() : 0;
+            }
+
+            @Override
+            public void onBeforeAutoSkip(long targetMs,
+                    List<de.danoeh.antennapod.net.admark.AdmarkSkipRange> ranges) {
+                if (admarkSkipPing != null) {
+                    admarkSkipPing.onBeforeSkip(targetMs, ranges);
+                }
+            }
+
+            @Override
+            public void onAutoSkipReset() {
+                if (admarkSkipPing != null) {
+                    admarkSkipPing.reset();
+                }
             }
 
             @Override
@@ -310,6 +327,9 @@ public class Media3PlaybackService extends MediaLibraryService {
             }
         };
         player.addListener(playerListener);
+        // FORK: admark
+        admarkSkipPing = new de.danoeh.antennapod.playback.service.admark.AdmarkSkipPingController(
+                this, player, exoPlayer);
         mediaSession = new MediaLibraryService.MediaLibrarySession.Builder(this, player, sessionCallback)
                 .setSessionActivity(new MainActivityStarter(this).withOpenPlayer().getPendingIntent())
                 .build();
@@ -554,6 +574,10 @@ public class Media3PlaybackService extends MediaLibraryService {
         }
         // FORK: admark
         admarkPlayback.detach();
+        if (admarkSkipPing != null) {
+            admarkSkipPing.release();
+            admarkSkipPing = null;
+        }
         saveCurrentPosition();
         if (loudnessEnhancer != null) {
             loudnessEnhancer.release();

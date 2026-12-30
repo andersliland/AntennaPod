@@ -18,6 +18,8 @@ public abstract class AdmarkPreferences {
     public static final String PREF_BASE_URL = "prefAdmarkBaseUrl";
     public static final String PREF_TOKEN = "prefAdmarkToken";
     public static final String PREF_AUTO_SKIP = "prefAdmarkAutoSkip";
+    public static final String PREF_SKIP_PING = "prefAdmarkSkipPing";
+    public static final String PREF_SAME_SKIP_PING = "prefAdmarkSameSkipPing";
     public static final String PREF_AUTO_ENQUEUE = "prefAdmarkAutoEnqueue";
     public static final String PREF_PROXY_STATUS = "prefAdmarkProxyStatus";
     public static final String PREF_ROUTE_ALL = "prefAdmarkRouteAll";
@@ -142,6 +144,14 @@ public abstract class AdmarkPreferences {
 
     public static boolean isAutoSkipEnabled() {
         return !ready() || prefs.getBoolean(PREF_AUTO_SKIP, true);
+    }
+
+    public static boolean isSkipPingEnabled() {
+        return !ready() || prefs.getBoolean(PREF_SKIP_PING, true);
+    }
+
+    public static boolean isSameSkipPing() {
+        return ready() && prefs.getBoolean(PREF_SAME_SKIP_PING, false);
     }
 
     public static void setAutoSkipEnabled(boolean enabled) {
