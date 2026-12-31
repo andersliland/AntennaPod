@@ -96,6 +96,11 @@ public class AdmarkClient {
         builder.header("X-Request-ID", requestId);
         builder.header("Accept", "application/json");
         Request request = builder.build();
+        // Network interceptor runs per hop, so device details never follow a
+        // redirect to another host.
+        scoped = scoped.newBuilder()
+                .addNetworkInterceptor(AdmarkDeviceInfo.interceptor(request.url()))
+                .build();
         String method = request.method();
         String url = redact(request.url());
         String expectedHost = request.url().host();
