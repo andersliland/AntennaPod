@@ -756,6 +756,26 @@ public final class AdmarkService {
         return summary;
     }
 
+    /** Submit listener feedback ("not_an_ad" / "missed_ad") for the current playback position. */
+    public void submitFeedback(@NonNull FeedItem item,
+                               @NonNull String action,
+                               int positionMs) throws IOException, JSONException {
+        String guid = item.getItemIdentifier();
+        if (TextUtils.isEmpty(guid)) {
+            throw new IOException("Episode has no identifier");
+        }
+        Feed feed = item.getFeed();
+        String feedUrl = null;
+        if (feed != null) {
+            String original = AdmarkPreferences.getOriginalFeedUrl(feed.getId());
+            feedUrl = !TextUtils.isEmpty(original) ? original : feed.getDownloadUrl();
+        }
+        double positionSeconds = Math.max(0.0, positionMs / 1000.0);
+        client.submitFeedback(action, guid, feedUrl, positionSeconds, 30.0);
+        cache.remove(cacheKey(item));
+        playbackRanges.remove(item.getId());
+    }
+
     /** Last technical error report for the episode, if any. */
     @Nullable
     public String getScanErrorDetails(@NonNull FeedItem item) {

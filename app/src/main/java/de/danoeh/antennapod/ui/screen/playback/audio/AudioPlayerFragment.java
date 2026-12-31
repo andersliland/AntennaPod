@@ -10,6 +10,7 @@ import android.widget.ImageButton;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,6 +24,9 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
+import de.danoeh.antennapod.net.admark.AdmarkApiPaths;
+import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.net.admark.AdmarkService;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.PlaybackServiceInterface;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
@@ -522,6 +526,15 @@ public class AudioPlayerFragment extends Fragment implements
     public void setupOptionsMenu() {
         FeedItemMenuHandler.onPrepareMenu(toolbar.getMenu(),
                 Collections.singletonList(currentMedia.getItem()));
+        boolean admarkOn = AdmarkIntegration.isEnabled();
+        MenuItem notAnAd = toolbar.getMenu().findItem(R.id.admark_not_an_ad_item);
+        if (notAnAd != null) {
+            notAnAd.setVisible(admarkOn);
+        }
+        MenuItem missedAd = toolbar.getMenu().findItem(R.id.admark_missed_ad_item);
+        if (missedAd != null) {
+            missedAd.setVisible(admarkOn);
+        }
         FavoriteAnimation.animateIfNewlyFavorite(toolbar, R.id.remove_from_favorites_item, currentMedia.getItem());
         ((CastEnabledActivity) getActivity()).requestCastButton(toolbar.getMenu());
     }
@@ -544,6 +557,39 @@ public class AudioPlayerFragment extends Fragment implements
         } else if (itemId == R.id.transcript_item) {
             new TranscriptDialogFragment().show(
                     getActivity().getSupportFragmentManager(), TranscriptDialogFragment.TAG);
+            return true;
+        } else if (itemId == R.id.admark_not_an_ad_item || itemId == R.id.admark_missed_ad_item) {
+            if (feedItem != null) {
+                final String action = (itemId == R.id.admark_not_an_ad_item)
+                        ? AdmarkApiPaths.ACTION_NOT_AN_AD
+                        : AdmarkApiPaths.ACTION_MISSED_AD;
+                final int posMs = controller != null ? controller.getPosition() : currentMedia.getPosition();
+                final int successStr = (itemId == R.id.admark_not_an_ad_item)
+                        ? R.string.admark_feedback_not_an_ad_sent
+                        : R.string.admark_feedback_missed_ad_sent;
+                io.reactivex.rxjava3.core.Completable.fromAction(
+                                () -> AdmarkService.getInstance().submitFeedback(feedItem, action, posMs))
+                        .subscribeOn(io.reactivex.rxjava3.schedulers.Schedulers.io())
+                        .observeOn(io.reactivex.rxjava3.android.schedulers.AndroidSchedulers.mainThread())
+                        .subscribe(
+                                () -> {
+                                    if (getContext() != null) {
+                                        Toast.makeText(getContext(), successStr, Toast.LENGTH_SHORT).show();
+                                    }
+                                },
+                                err -> {
+                                    Log.w(TAG, "AdMark feedback failed", err);
+                                    if (getContext() != null) {
+                                        String detail = err.getMessage() != null ? err.getMessage() : err.toString();
+                                        Toast.makeText(
+                                                getContext(),
+                                                getString(R.string.admark_feedback_failed, detail),
+                                                Toast.LENGTH_LONG
+                                        ).show();
+                                    }
+                                }
+                        );
+            }
             return true;
         }
         return false;
