@@ -583,6 +583,49 @@ public class AdmarkClient {
         }
     }
 
+    @NonNull
+    static JSONObject buildFeedbackPayload(@NonNull String action,
+                                           @NonNull String episodeGuid,
+                                           @Nullable String feedUrl,
+                                           double positionSeconds,
+                                           double durationSeconds) throws JSONException {
+        JSONObject payload = new JSONObject();
+        payload.put(AdmarkApiPaths.BODY_ACTION, action);
+        payload.put(AdmarkApiPaths.BODY_EPISODE_GUID, episodeGuid);
+        if (!TextUtils.isEmpty(feedUrl)) {
+            payload.put(AdmarkApiPaths.BODY_FEED_URL, feedUrl);
+        }
+        payload.put(AdmarkApiPaths.BODY_POSITION_S, Math.max(0.0, positionSeconds));
+        if (durationSeconds > 0.0) {
+            payload.put(AdmarkApiPaths.BODY_DURATION_S, durationSeconds);
+        }
+        return payload;
+    }
+
+    public void submitFeedback(@NonNull String action,
+                               @NonNull String episodeGuid,
+                               @Nullable String feedUrl,
+                               double positionSeconds,
+                               double durationSeconds) throws IOException, JSONException {
+        String base = AdmarkPreferences.getBaseUrl();
+        if (TextUtils.isEmpty(base) || TextUtils.isEmpty(episodeGuid)) {
+            throw new IOException("Missing AdMark base URL or episode guid");
+        }
+        HttpUrl url = HttpUrl.parse(base + AdmarkApiPaths.FEEDBACK_PATH);
+        if (url == null) {
+            throw new IOException("Invalid AdMark feedback URL");
+        }
+        JSONObject payload = buildFeedbackPayload(
+                action, episodeGuid, feedUrl, positionSeconds, durationSeconds);
+        RequestBody requestBody = RequestBody.create(payload.toString(), JSON);
+        Request.Builder builder = new Request.Builder().url(url).post(requestBody);
+        addAuth(builder);
+        Result r = execute(builder, false);
+        if (!r.ok()) {
+            throw httpError(r);
+        }
+    }
+
     @Nullable
     public java.util.List<AdmarkSubscriptionResult> fetchSubscriptions() throws IOException {
         String base = AdmarkPreferences.getBaseUrl();

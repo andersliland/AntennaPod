@@ -1193,4 +1193,9 @@ This will not change automatically. You can switch it back in podcast settings.<
     <string name="admark_replace_audio">Download analyzed audio?</string>
     <string name="admark_replace_audio_message">Replace the current download with the exact audio AdMark analyzed so ad skipping works correctly.</string>
     <string name="admark_download_failed">Could not replace the download. Please try again.</string>
+    <string name="admark_not_an_ad">Not an ad</string>
+    <string name="admark_missed_ad_here">Missed ad here</string>
+    <string name="admark_feedback_not_an_ad_sent">Marked as not an ad</string>
+    <string name="admark_feedback_missed_ad_sent">Reported missed ad</string>
+    <string name="admark_feedback_failed">AdMark feedback failed: %1$s</string>
 </resources>

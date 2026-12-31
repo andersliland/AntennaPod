@@ -6,6 +6,7 @@ public final class AdmarkApiPaths {
     public static final String SUBSCRIPTIONS_PATH = "/api/subscriptions";
     public static final String JOBS_PATH = "/api/jobs/";
     public static final String FEED_STATS_PATH = "/api/stats/feeds";
+    public static final String FEEDBACK_PATH = "/api/feedback";
 
     public static final String QUERY_EPISODE_GUID = "episode_guid";
     public static final String QUERY_FEED_URL = "feed_url";
@@ -31,6 +32,11 @@ public final class AdmarkApiPaths {
     public static final String JSON_REASON = "reason";
     public static final String JSON_SAMPLE_SIZE = "sample_size";
     public static final String BODY_DECISION = "decision";
+    public static final String BODY_ACTION = "action";
+    public static final String ACTION_NOT_AN_AD = "not_an_ad";
+    public static final String ACTION_MISSED_AD = "missed_ad";
+    public static final String BODY_POSITION_S = "position_s";
+    public static final String BODY_DURATION_S = "duration_s";
     public static final String DECISION_ACCEPT = "accept";
     public static final String DECISION_DISMISS = "dismiss";
     public static final String JSON_ANALYSIS_WINDOWS = "analysis_windows";

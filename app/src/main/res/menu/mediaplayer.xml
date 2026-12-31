@@ -73,6 +73,20 @@
     </item>
 
     <item
+        android:id="@+id/admark_not_an_ad_item"
+        android:title="@string/admark_not_an_ad"
+        android:visible="false"
+        custom:showAsAction="never">
+    </item>
+
+    <item
+        android:id="@+id/admark_missed_ad_item"
+        android:title="@string/admark_missed_ad_here"
+        android:visible="false"
+        custom:showAsAction="never">
+    </item>
+
+    <item
         android:id="@+id/share_item"
         android:icon="@drawable/ic_share"
         android:menuCategory="container"
