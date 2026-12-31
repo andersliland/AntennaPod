@@ -56,8 +56,6 @@ final class AdmarkDeviceInfo {
             if (grant == null) {
                 return null;
             }
-            String version = context.getPackageManager()
-                    .getPackageInfo(context.getPackageName(), 0).versionName;
             String friendly = null;
             try {
                 friendly = Settings.Global.getString(context.getContentResolver(), "device_name");
@@ -69,7 +67,8 @@ final class AdmarkDeviceInfo {
             put(data, "manufacturer", Build.MANUFACTURER);
             put(data, "model", Build.MODEL);
             put(data, "androidVersion", Build.VERSION.RELEASE);
-            put(data, "appVersion", version);
+            put(data, "appVersion", context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).versionName);
             put(data, "friendlyName", friendly);
             return Base64.encodeToString(data.toString().getBytes(StandardCharsets.UTF_8),
                     Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
