@@ -25,7 +25,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 import de.danoeh.antennapod.net.admark.AdmarkApiPaths;
-import de.danoeh.antennapod.net.admark.AdmarkIntegration;
+import de.danoeh.antennapod.storage.preferences.AdmarkPreferences;
 import de.danoeh.antennapod.net.admark.AdmarkService;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.PlaybackServiceInterface;
@@ -526,7 +526,7 @@ public class AudioPlayerFragment extends Fragment implements
     public void setupOptionsMenu() {
         FeedItemMenuHandler.onPrepareMenu(toolbar.getMenu(),
                 Collections.singletonList(currentMedia.getItem()));
-        boolean admarkOn = AdmarkIntegration.isEnabled();
+        boolean admarkOn = AdmarkPreferences.isEnabled();
         MenuItem notAnAd = toolbar.getMenu().findItem(R.id.admark_not_an_ad_item);
         if (notAnAd != null) {
             notAnAd.setVisible(admarkOn);
@@ -563,7 +563,7 @@ public class AudioPlayerFragment extends Fragment implements
                 final String action = (itemId == R.id.admark_not_an_ad_item)
                         ? AdmarkApiPaths.ACTION_NOT_AN_AD
                         : AdmarkApiPaths.ACTION_MISSED_AD;
-                final int posMs = controller != null ? controller.getPosition() : currentMedia.getPosition();
+                final int posMs = currentMedia.getPosition();
                 final int successStr = (itemId == R.id.admark_not_an_ad_item)
                         ? R.string.admark_feedback_not_an_ad_sent
                         : R.string.admark_feedback_missed_ad_sent;
